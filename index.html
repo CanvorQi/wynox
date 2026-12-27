@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Wynox | Puki Games</title>
+<meta name="description" content="A cozy block world for the browser. Mine, craft and build in survival or creative mode. By Puki Games.">
+<meta name="theme-color" content="#0f0d24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" data-aria="game_area"></canvas>
+<div id="wash"></div>
+
+<div id="hud">
+  <div id="cross"></div>
+  <div id="ring" hidden><i></i></div>
+  <pre id="debug" hidden></pre>
+  <div id="bars"><div id="hearts"></div><div id="air"></div><div id="foods"></div></div>
+  <div id="itemname"></div>
+  <div id="hotbar"></div>
+  <div id="touch">
+    <div id="joy"><i></i></div>
+    <div id="pads"><button id="b-fly" data-t="fly_btn"></button><button id="b-down" data-t="down_btn"></button><button id="b-jump" data-t="jump_btn"></button></div>
+    <div id="tops"><button id="b-chat" data-t="chat_btn"></button><button id="b-inv" data-t="inventory_btn"></button><button id="b-pause" data-t="pause_btn"></button></div>
+  </div>
+</div>
+<div id="log" role="log"></div>
+<form id="chat" hidden><input id="chatin" maxlength="100" autocomplete="off" spellcheck="false"></form>
+<div id="toasts" role="status"></div>
+<button id="grab" hidden data-t="click_play"></button>
+
+<section class="screen" id="title" hidden>
+  <canvas id="logo" role="img" aria-label="Wynox"></canvas>
+  <div id="splash"></div>
+  <nav>
+    <button id="t-play" class="main" data-t="singleplayer"></button>
+    <button data-go="skins" data-t="skin"></button>
+    <button data-go="settings" data-t="settings"></button>
+    <button data-go="help" data-t="help"></button>
+  </nav>
+  <footer><canvas id="puki" width="62" height="70" role="img" aria-label="Puki Games"></canvas><span>Puki Games</span></footer>
+</section>
+
+<section class="screen card" id="worlds" hidden><div>
+  <h2 data-t="select_world"></h2><p id="noworlds" data-t="no_worlds"></p>
+  <ul id="worldlist"></ul>
+  <div class="row"><button id="w-new" class="main" data-t="create_new"></button><button id="w-load" data-t="backup_load"></button><button data-go="title" data-t="back"></button></div><input type="file" id="w-file" accept=".json,application/json" hidden>
+</div></section>
+
+<section class="screen card" id="create" hidden><form>
+  <h2 data-t="create_new_world"></h2>
+  <label><span data-t="enter_world_name"></span><input id="c-name" maxlength="24" autocomplete="off" spellcheck="false"></label>
+  <label><span data-t="enter_seed"></span><input id="c-seed" maxlength="24" autocomplete="off" spellcheck="false"></label>
+  <button type="button" id="c-mode"></button><button type="button" id="c-type"></button>
+  <div class="row"><button class="main" data-t="create_play"></button><button type="button" id="c-back" data-t="back"></button></div>
+</form></section>
+
+<section class="screen card" id="options" hidden><div>
+  <h2 id="o-name"></h2>
+  <label><span data-t="seed_link"></span><input id="o-link" readonly></label>
+  <button id="o-copy" class="main" data-t="link_copy"></button><button id="o-save" data-t="backup_save"></button><button id="o-del" class="danger" data-t="delete"></button><button id="o-back" data-t="back"></button>
+</div></section>
+
+<section class="screen card" id="confirm" hidden><div>
+  <h2 data-t="delete_title"></h2><p id="delname"></p><p data-t="delete_text"></p>
+  <div class="row"><button id="d-yes" class="danger" data-t="delete_yes"></button><button id="d-no" data-t="cancel"></button></div>
+</div></section>
+
+<section class="screen card" id="settings" hidden><div>
+  <h2 data-t="settings"></h2>
+  <label class="line"><span data-t="music_sound"></span><input type="range" id="s-music" min="0" max="1" step="0.05"><b></b></label>
+  <label class="line"><span data-t="sounds"></span><input type="range" id="s-sound" min="0" max="1" step="0.05"><b></b></label>
+  <label class="line"><span data-t="fov"></span><input type="range" id="s-fov" min="50" max="110" step="1"><b></b></label>
+  <label class="line"><span data-t="render_dist_chunk"></span><input type="range" id="s-dist" min="3" max="14" step="1"><b></b></label>
+  <label class="line"><span data-t="sensitivity"></span><input type="range" id="s-look" min="0.2" max="3" step="0.1"><b></b></label>
+  <label class="line"><span data-t="graphics_quality"></span><input type="range" id="s-res" min="0.25" max="1" step="0.25"><b></b></label>
+  <button id="s-swap"></button><button id="s-clouds"></button><button id="s-lang"></button>
+  <div class="row"><button class="main" id="s-back" data-t="done"></button></div>
+</div></section>
+
+<section class="screen card" id="help" hidden><div>
+  <h2 data-t="help"></h2>
+  <ul class="keys"><li data-t="help_move"></li><li data-t="help_look"></li><li data-t="help_jump_swim"></li><li data-t="help_mouse"></li><li data-t="help_pick"></li><li data-t="help_hotbar"></li><li data-t="help_inventory"></li><li data-t="help_eat"></li><li data-t="help_drop"></li><li data-t="help_boat"></li><li data-t="help_fly"></li><li data-t="help_down"></li><li data-t="help_chat"></li><li data-t="help_camera"></li><li data-t="help_screenshot"></li><li data-t="help_debug"></li><li data-t="help_pause"></li><li data-t="help_touch"></li></ul>
+  <div class="row"><button class="main" data-go="title" data-t="back"></button></div>
+</div></section>
+
+<section class="screen" id="skins" hidden>
+  <h2 data-t="skin"></h2>
+  <div><button id="k-prev" aria-label="&lt;">&lt;</button><strong id="k-name"></strong><button id="k-next" aria-label="&gt;">&gt;</button></div>
+  <button class="main" data-go="title" data-t="done"></button>
+</section>
+
+<section class="screen card" id="pause" hidden><div>
+  <h2 data-t="paused"></h2>
+  <button id="p-go" class="main" data-t="continue"></button><button data-go="achievements" data-t="achievements"></button><button data-go="settings" data-t="settings"></button><button id="p-quit" data-t="save_quit_menu"></button>
+</div></section>
+
+<section class="screen card" id="achievements" hidden><div>
+  <h2 data-t="achievements"></h2><ul id="achlist"></ul>
+  <div class="row"><button class="main" data-go="pause" data-t="back"></button></div>
+</div></section>
+
+<section class="screen card" id="inventory" hidden><div>
+  <header><h2 id="i-title"></h2><input id="i-find" autocomplete="off" spellcheck="false"><button id="i-close" data-aria="back">×</button></header>
+  <div id="i-body"><div id="i-grid" class="slots"></div><div id="i-craft"></div></div>
+  <div id="i-box" hidden></div>
+  <div id="i-pack" class="slots"></div><div id="i-hot" class="slots"></div>
+  <div id="i-tip"></div>
+</div></section>
+<div id="held" hidden></div>
+
+<section class="screen card" id="sign" hidden><form>
+  <h2 data-t="sign_edit_title"></h2><textarea id="signtext" rows="4" maxlength="63" spellcheck="false"></textarea>
+  <div class="row"><button class="main" data-t="done"></button></div>
+</form></section>
+
+<section class="screen card" id="loading" hidden><div><h2 data-t="world_loading"></h2><div id="loadbar"><i></i></div></div></section>
+<section class="screen card" id="nogl" hidden><div><h2 data-t="nogl_title"></h2><p data-t="nogl_text"></p></div></section>
+<section class="screen card" id="lost" hidden><div><h2 data-t="lost_title"></h2><p data-t="lost_text"></p><button class="main" id="l-reload" data-t="reload"></button></div></section>
+
+<div id="intro" aria-label="Puki Games"><canvas></canvas></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/world.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

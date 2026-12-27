@@ -1,0 +1,217 @@
+'use strict';
+// 16x16 textures: the base art comes from assets.js, everything else is painted here in code.
+
+const Tex = {
+  data: {},   // name -> Uint8ClampedArray(16*16*4)
+  layer: {},  // name -> layer in the GPU texture array
+  names: [],
+
+  async load() {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    await Promise.all(Object.entries(PNG).map(async ([n, b]) => {
+      const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode();
+      g.clearRect(0, 0, 16, 16); g.drawImage(i, 0, 0); this.data[n] = g.getImageData(0, 0, 16, 16).data;
+    }));
+    this.paint();
+    Hide.paint();
+    const used = new Set(['water', 'crack0', 'crack1', 'crack2', 'crack3', 'crack4']);
+    for (const b of BLOCKS) for (const t of [...(b.tex || []), ...(b.stages || []), ...(b.front ? [b.front] : [])]) used.add(t);
+    this.names = [...used]; this.names.forEach((n, i) => { if (!this.data[n]) throw new Error('Missing texture ' + n); this.layer[n] = i; });
+  },
+
+  make(f) { // f(x, y) -> [r, g, b, a?] or null for a clear pixel
+    const o = new Uint8ClampedArray(1024);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = f(x, y); if (c) o.set([c[0], c[1], c[2], c[3] ?? 255], (y * 16 + x) * 4); }
+    return o;
+  },
+  px(n, x, y) { const d = this.data[n], i = (y * 16 + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; },
+  avg(n) { const s = [0, 0, 0]; let k = 0; const d = this.data[n]; for (let i = 0; i < 1024; i += 4) if (d[i + 3]) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; k++; } return s.map(v => v / (k || 1)); },
+  tint(n, rgb, fill = null) { return this.make((x, y) => { const c = this.px(n, x, y); return fill !== null && c[3] < 40 ? [...rgb, fill] : [c[0] * rgb[0] / 255, c[1] * rgb[1] / 255, c[2] * rgb[2] / 255, c[3]]; }); },
+  recolor(n, rgb) { const a = this.avg(n), l = a[0] + a[1] + a[2]; return this.make((x, y) => { const c = this.px(n, x, y), k = (c[0] + c[1] + c[2]) / l; return [...rgb.map(v => v * k), c[3]]; }); },
+  dots(list, base) { const m = new Map(); for (const [pts, col] of list) for (const [x, y] of pts) m.set(y * 16 + x, col); return this.make((x, y) => m.get(y * 16 + x) || (base ? base(x, y) : null)); },
+
+  // Repaints the plain base textures with real structure while keeping their colours
+  polish() {
+    const D = this.data, H = (x, y, s = 0) => { let h = Math.imul((x & 15) + s * 31 + 1, 374761393) ^ Math.imul((y & 15) + s * 17 + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+    const V = (x, y, p, s) => { const n = 16 / p, X = Math.floor(x / p), Y = Math.floor(y / p), f = t => t * t * (3 - 2 * t), u = f(x / p - X), v = f(y / p - Y), g = (i, j) => H((X + i) % n, (Y + j) % n, s), l = (a, b, t) => a + (b - a) * t; return l(l(g(0, 0), g(1, 0), u), l(g(0, 1), g(1, 1), u), v); }; // tiles every 16
+    const pick = (v, l) => l[Math.min(l.length - 1, Math.max(0, v * l.length | 0))];
+    const cells = (n, s) => { // tiling cells: id, distance to the edge, offset from the middle
+      const r = rng(s), P = []; for (let t = 0; P.length < n && t < 4000; t++) { const q = [r() * 16, r() * 16], gap = 13 / Math.sqrt(n) * (1 - t / 5000); if (P.every(o => Math.hypot(wrap(o[0] - q[0]), wrap(o[1] - q[1])) > gap)) P.push(q); }
+      return (x, y) => { let a = 99, b = 99, id = 0, dx = 0, dy = 0; P.forEach((q, i) => { const X = wrap(x + .5 - q[0]), Y = wrap(y + .5 - q[1]), d = Math.hypot(X, Y); if (d < a) { b = a; a = d; id = i; dx = X; dy = Y; } else if (d < b) b = d; }); return { id, edge: b - a, dx, dy }; };
+    }, wrap = v => ((v + 24) % 16 + 16) % 16 - 8;
+    const base = Object.fromEntries(Object.keys(D).map(n => [n, this.avg(n)])), put = (n, f, c = base[n]) => { D[n] = this.make((x, y) => { const k = f(x, y); return Array.isArray(k) ? k : tone(c, k); }); };
+
+    const crack = new Set([[2, 3], [3, 3], [4, 4], [5, 4], [10, 9], [11, 9], [12, 10], [13, 10], [13, 11], [5, 12], [6, 12], [7, 11], [12, 2], [13, 3], [1, 8], [2, 9]].map(([x, y]) => y * 16 + x));
+    put('stone', (x, y) => crack.has(y * 16 + x) ? .74 : crack.has(((y - 1) & 15) * 16 + x) ? 1.12 : pick(V(x, y, 4, 1) * .65 + H(x, y, 2) * .35, [.88, .94, 1, 1.04, 1.07]));
+    for (const n of ['coal_ore', 'iron_ore', 'gold_ore', 'diamond_ore']) { // keep the original gems, set them into the new stone with a lit top and a shaded foot
+      const src = D[n].slice(), gem = (x, y) => { const i = ((y & 15) * 16 + (x & 15)) * 4, c = [src[i], src[i + 1], src[i + 2]]; return Math.max(...c) - Math.min(...c) > 26 || c[0] < base.stone[0] * .62 ? c : null; };
+      D[n] = this.make((x, y) => { const c = gem(x, y); if (c) return tone(c, !gem(x, y - 1) ? 1.22 : !gem(x, y + 1) ? .74 : 1); return gem(x, y - 1) || gem(x - 1, y) ? tone(base.stone, .72) : this.px('stone', x, y); });
+    }
+    const cob = cells(9, 4); put('cobblestone', (x, y) => { const c = cob(x, y); return c.edge < 1 ? .52 : (.92 + H(c.id, 3) * .2) * (c.dx + c.dy < -1.6 ? 1.14 : c.dx + c.dy > 2 ? .82 : 1) * (.97 + H(x, y, 3) * .06); });
+    const peb = cells(24, 9); put('gravel', (x, y) => { const c = peb(x, y); return c.edge < .7 ? .6 : (.82 + H(c.id, 5) * .38) * (c.dy < -.6 ? 1.12 : 1); });
+    const rock = cells(7, 21); put('bedrock', (x, y) => { const c = rock(x, y); return c.edge < .9 ? .5 : (.8 + H(c.id, 8) * .9) * (c.dx + c.dy < -1.5 ? 1.25 : 1) * (.9 + H(x, y, 6) * .2); });
+    const stone = (x, y) => H(x, y, 9) > .955; put('dirt', (x, y) => stone(x, y) ? 1.3 : stone(x, y - 1) ? .7 : pick(V(x, y, 4, 5) * .55 + H(x, y, 7) * .45, [.76, .87, .95, 1, 1.06]));
+    put('sand', (x, y) => { const w = Math.sin((y + V(x, y, 8, 3) * 5) * Math.PI / 4); return (w > .75 ? 1.12 : w < -.8 ? .92 : 1) * (H(x, y, 4) > .93 ? .86 : 1); });
+    put('snow', (x, y) => H(x, y, 6) > .95 ? [255, 255, 255] : pick(V(x, y, 8, 8) * .7 + H(x, y, 2) * .3, [.93, .97, 1, 1.02]));
+    const blades = (x, y) => { const h = H(x, y >> 1, 3), k = V(x, y, 8, 2) * .14 + .92; return h > .8 ? k * 1.14 : h < .2 ? k * .82 : k; }; put('grass', blades);
+    put('water', (x, y) => Math.abs(V(x, y, 4, 12) - .5) < .06 ? 1.22 : .95 + V(x, y, 8, 5) * .1);
+    const lf = cells(19, 13); put('leaf', (x, y) => { const c = lf(x, y); return c.edge < .75 ? .58 : (.92 + H(c.id, 2) * .2) * (c.dx + c.dy < -.9 ? 1.2 : c.dx + c.dy > 1.2 ? .8 : 1); });
+    put('log', (x, y) => { const c = (x + (H(1, y >> 2, 6) * 2 | 0)) % 5; return c === 0 ? (H(x, y, 3) > .82 ? .84 : .62) : c === 1 ? 1.12 : H(x, y >> 1, 8) < .3 ? .88 : 1; });
+    put('wood', (x, y) => { const r = y >> 2; return (y & 3) === 3 ? .66 : x === [5, 12, 2, 9][r] ? .74 : [.98, 1.04, .95, 1.02][r] * ((y & 3) === 0 ? 1.07 : 1) * (H(x >> 2, y, 4) < .32 ? .9 : 1) * (Math.abs(x - [5, 12, 2, 9][r]) === 1 && (y & 3) === 1 ? .8 : 1); });
+    for (const c of COLORS) put(c + '_wool', (x, y) => { const d = x & 3, t = (y + (d < 2 ? d : 3 - d)) & 3; return (t === 0 ? .82 : t === 1 ? 1.1 : 1) * (d === 0 ? .93 : 1) * (.97 + H(x, y, 5) * .06); }); // knitted
+    put('light_block', (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), lit = x + y < 15; if (d > 7) return lit ? [236, 239, 246] : [150, 156, 172]; if (d > 5) return (x === 2 || x === 13) && (y === 2 || y === 13) ? [120, 126, 146] : [200, 205, 216]; if (d > 4) return lit ? [70, 84, 150] : [126, 146, 232]; const k = Math.min(1, Math.hypot(x - 7.5, y - 7.5) / 6); return [mix(232, 84, k), mix(242, 134, k), 255]; });
+    const side = (n, top) => D[n] = this.make((x, y) => { const e = 3 + (H(x, 2, 14) * 4 | 0) - (H(x, 5, 3) > .7 ? 1 : 0); return y < e ? tone(this.px(top, x, y), y === 0 ? 1.05 : y === e - 1 ? .72 : .9) : y === e ? tone(this.px('dirt', x, y), .68) : this.px('dirt', x, y); });
+    side('grass_dirt', 'grass'); return { H, V, cells, put, side, pick };
+  },
+
+  paint() {
+    const { H, V, cells, put, side, pick } = this.polish();
+    const D = this.data, dark = (c, k = 0.6) => c.map(v => v * k), wood = this.avg('wood'), line = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const rect = (x0, y0, w, h) => { const o = []; for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) o.push([x, y]); return o; };
+
+    // Colour variants
+    for (const [n, base, rgb] of [['lamp_off', 'light_block', [90, 80, 70]], ['seagrass', 'grass_leaf', [70, 190, 140]], ['mud', 'dirt', [110, 95, 105]], ['clay', 'stone', [175, 182, 210]],
+      ['spruce_log', 'log', [115, 90, 80]], ['spruce_leaf', 'leaf', [80, 125, 110]], ['acacia_log', 'log', [190, 140, 120]], ['acacia_leaf', 'leaf', [175, 185, 90]], ['crystal', 'light_block', [190, 120, 255]],
+      ['crystal_grass', 'snow', [150, 115, 225]], ['crystal_log', 'log', [150, 135, 200]], ['crystal_lamp', 'light_block', [90, 70, 130]], ['crystal_lamp_on', 'light_block', [205, 150, 255]], ['cherry_log', 'log', [140, 95, 110]]]) D[n] = this.tint(base, rgb);
+    // Leaves that must not stay green, and clays, keep only the brightness pattern
+    for (const [n, base, rgb] of [['dry_grass', 'grass', [200, 175, 80]], ['crystal_leaf', 'leaf', [168, 112, 232]], ['cherry_leaf', 'leaf', [246, 160, 200]], ['acacia_leaf', 'leaf', [132, 158, 48]],
+      ['orange_clay', 'stone', [204, 118, 62]], ['red_clay', 'stone', [168, 66, 52]], ['white_clay', 'stone', [222, 204, 186]], ['clay', 'stone', [142, 150, 176]], ['mud', 'dirt', [92, 72, 66]]]) D[n] = this.recolor(base, rgb);
+    COLORS.forEach((c, i) => D['stained_glass_' + c] = this.tint('glass', [[220, 60, 50], [60, 90, 220], [70, 180, 70], [150, 70, 200], [235, 210, 60], [235, 235, 235]][i], 115));
+    D.crystal_grass = this.recolor('grass', [150, 116, 222]); side('dry_grass_side', 'dry_grass'); side('crystal_grass_side', 'crystal_grass');
+    const baked = s => (x, y) => { const b = Math.sin((y + V(x, y, 8, s) * 3) * Math.PI / 4); return (b > .7 ? 1.09 : b < -.7 ? .86 : 1) * (H(x, y, s) > .94 ? .76 : .97 + H(x, y, s + 1) * .06); };
+    put('orange_clay', baked(3), [204, 118, 62]); put('red_clay', baked(5), [168, 66, 52]); put('white_clay', baked(7), [222, 204, 186]);
+    put('clay', (x, y) => pick(V(x, y, 4, 4) * .8 + H(x, y, 1) * .2, [.9, .96, 1, 1.05]), [142, 150, 176]);
+    put('mud', (x, y) => { const v = V(x, y, 4, 9); return v > .78 ? 1.12 : v < .26 ? .8 : .95 + H(x, y, 3) * .1; }, [92, 72, 66]);
+    const gem = cells(8, 5); put('crystal', (x, y) => { const c = gem(x, y); return c.edge < .8 ? 1.5 : (.72 + H(c.id, 4) * .55) * (c.dx - c.dy > 1 ? 1.12 : 1); }, [168, 96, 238]);
+    for (const n of ['', 'spruce_', 'acacia_', 'crystal_', 'cherry_']) {
+      const bark = this.avg(n + 'log'), core = n ? wood.map((v, i) => v * 0.55 + bark[i] * 0.6) : wood;
+      D[n + 'log_end'] = this.make((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); if (d > 7) return this.px(n + 'log', x, y); const r = Math.hypot(x - 7.2, y - 7.8) + H(x, y, 3) * .5; return d > 6 ? dark(core, .72) : r < 1.2 ? dark(core, .6) : (r / 1.35 | 0) % 2 ? dark(core, .84) : (x - y === 5 && r > 3) ? dark(core, .78) : core; });
+    }
+
+    // Blocks
+    D.ladder = this.make((x, y) => [2, 3, 12, 13].includes(x) ? (x === 2 || x === 12 ? wood : dark(wood)) : x > 3 && x < 12 && y % 4 >= 2 ? (y % 4 === 2 ? wood : dark(wood)) : null);
+    D.trapdoor = this.make((x, y) => x < 2 || y < 2 || x > 13 || y > 13 ? dark(wood) : ((x > 3 && x < 7) || (x > 8 && x < 12)) && ((y > 3 && y < 7) || (y > 8 && y < 12)) ? null : this.px('wood', x, y));
+    D.signal_wire = this.make((x, y) => { const v = 150 + (x * 7 + y * 13) % 5 * 10; return [v, v * 0.94, v]; });
+    D.sandstone = this.make((x, y) => { const s = this.avg('sand'); return y === 0 || y === 11 ? tone(s, 1.1) : y === 3 || y === 15 ? dark(s, .74) : y === 4 ? tone(s, 1.08) : y > 11 ? tone(s, .9 + H(x >> 1, y, 2) * .12) : y > 4 && y < 10 && (x + (y >> 1) * 3) % 8 === 0 ? dark(s, .84) : tone(s, .95 + H(x >> 1, y, 4) * .1); });
+    D.kelp = this.make((x, y) => { const s = 7 + (y >> 2) % 2, q = y % 4; return x === s || x === s + 1 ? [60, 110, 40] : (q === 1 || q === 2) && x >= s - 4 && x < s ? [90, 150, 55] : (q === 3 || q === 0) && x >= s + 2 && x < s + 6 ? [90, 150, 55] : null; });
+    const cap = []; for (let y = 5; y < 9; y++) cap.push(...rect(8 - (y - 3), y, (y - 3) * 2, 1));
+    D.mushroom = this.dots([[rect(7, 9, 2, 7), [225, 215, 200]], [cap, [200, 45, 60]], [[[7, 5], [8, 5], [6, 6], [5, 7]], [232, 88, 96]], [[[4, 8], [5, 8], [7, 8], [8, 8], [10, 8], [11, 8]], [150, 28, 48]], [[[9, 6], [6, 7], [10, 7]], [250, 244, 238]], [[[8, 10], [8, 11], [8, 12], [8, 13], [8, 14], [8, 15]], [190, 178, 164]]]);
+    for (const [n, c] of [['yellow', [245, 210, 50]], ['blue', [80, 130, 240]], ['purple', [170, 90, 230]]])
+      D['flower_' + n] = this.dots([[[...rect(7, 7, 1, 9), [5, 11], [6, 10], [9, 12], [8, 13], [6, 12]], [60, 140, 50]], [[[7, 2], [6, 3], [7, 3], [8, 3], [5, 4], [6, 4], [8, 4], [9, 4], [6, 5], [7, 5], [8, 5], [7, 6]], c], [[[7, 4]], n === 'yellow' ? [200, 120, 40] : [250, 230, 120]]]);
+    for (const [n, c] of [['red', [220, 70, 90]], ['yellow', [235, 200, 70]], ['purple', [160, 80, 220]]])
+      D['coral_' + n] = this.dots([[[...rect(7, 6, 2, 10), ...line(5, i => [6 - i, 9 - i]), ...line(5, i => [9 + i, 10 - i]), ...line(5, i => [5 - (i >> 1), 12 - i]), ...line(5, i => [10 + (i >> 1), 13 - i])], c], [[[2, 5], [13, 6], [3, 8], [12, 9], [7, 5], [8, 5]], c.map(v => v * 1.25)]]);
+    D.dead_bush = this.dots([[[...rect(7, 10, 1, 6), ...line(6, i => [6 - i, 10 - i]), ...line(6, i => [8 + i, 10 - i]), ...line(6, i => [4 - (i >> 1), 12 - i]), ...line(6, i => [10 + (i >> 1), 12 - i])], [120, 85, 50]]]);
+    D.cactus = this.dots([[[[1, 2], [5, 6], [10, 3], [14, 9], [6, 12], [1, 13], [10, 14]], [235, 230, 190]]], (x, y) => tone([80, 150, 60], [.62, .95, 1.16, 1][x & 3] * (.95 + H(x, y, 2) * .1)));
+    D.lily_pad = this.make((x, y) => Math.hypot(x - 7.5, y - 7.5) > 7.2 || (x >= 8 && Math.abs(y - 7.5) < 1.2) ? null : (y === 8 && x < 8) || (x === 7 - (7 - y >> 1) && y < 8) ? [42, 90, 36] : [70, 150, 60]);
+    D.pink_petals = this.dots([[[[2, 2], [6, 4], [11, 2], [13, 7], [4, 9], [9, 10], [2, 13], [12, 13], [7, 14]].flatMap(([x, y]) => [[x, y], [x + 1, y], [x, (y + 1) % 16]]), [250, 170, 200]], [[[3, 3], [7, 5], [12, 3], [14, 8], [5, 10], [10, 11], [3, 14], [13, 14]], [230, 130, 175]]]);
+    D.lantern = this.make((x, y) => x > 5 && x < 10 && y > 5 && y < 10 ? [255, 250, 220] : x > 2 && x < 13 && y > 2 && y < 13 ? [255, 190, 90] : [50, 45, 60]);
+    D.torch = this.make((x, y) => y < 3 ? [255, 226, 120] : y < 5 ? [255, 150, 50] : y % 4 ? [130, 88, 52] : [104, 68, 40]);
+    const spines = [[150, 50, 50], [60, 80, 160], [60, 130, 70], [140, 100, 170], [200, 170, 70]];
+    D.bookshelf = this.make((x, y) => { const r = y > 1 && y < 7 ? 2 : y > 8 && y < 14 ? 9 : 0; if (!r || !x || x > 14) return this.px('wood', x, y); const k = x + r * 3; return k % 3 === 2 ? [58, 38, 24] : spines[(k / 3 | 0) % 5].map(v => v * (y === r ? 1.15 : k % 3 ? 0.85 : 1)); });
+    for (let s = 0; s < 5; s++) { // break stages: cracks grow from the middle
+      const r = rng(7), set = new Set();
+      for (let b = 0; b < 7; b++) { let x = 8, y = 8, a = b / 7 * 6.28; for (let i = 0; i < 2 + s * 2.2; i++) { set.add((y & 15) * 16 + (x & 15)); a += (r() - 0.5) * 1.3; x = Math.round(x + Math.cos(a)); y = Math.round(y + Math.sin(a)); } for (let i = 2 + s * 2.2 | 0; i < 12; i++) r(); }
+      D['crack' + s] = this.make((x, y) => set.has(y * 16 + x) ? [12, 8, 20, 170] : null);
+    }
+
+    // Furnace, chest, metal blocks and fields
+    const inner = (x, y, m) => x >= m && y >= m && x < 16 - m && y < 16 - m, stone = (x, y, k = 1) => tone(this.px('cobblestone', x, y), k), W2 = this.avg('wood');
+    D.furnace_side = this.make((x, y) => inner(x, y, 1) ? stone(x, y) : stone(x, y, x + y < 15 ? 1.12 : .66));
+    D.furnace_top = this.make((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return !inner(x, y, 1) ? stone(x, y, .7) : d < 3 ? [44, 40, 50] : d < 4.2 ? [92, 90, 102] : stone(x, y); });
+    for (const lit of [0, 1]) D[lit ? 'furnace_lit' : 'furnace_front'] = this.make((x, y) => {
+      const arch = x > 2 && x < 13 && y > 7 && y < 14 && !(y === 8 && (x === 3 || x === 12)), slot = x > 4 && x < 11 && (y === 3 || y === 5);
+      if (slot) return lit ? [255, 190, 90] : [40, 36, 46]; if (!arch) return y === 14 && x > 2 && x < 13 ? [150, 150, 160] : this.px('furnace_side', x, y);
+      const f = 14 - y - (H(x, 3, 5) * 4 | 0); return lit && f < 3 ? f < 1 ? [255, 238, 150] : f < 2 ? [255, 176, 60] : [232, 92, 40] : y > 12 ? [64, 52, 56] : [30, 26, 36];
+    });
+    const plank = (x, y, k) => tone(this.px('wood', x, y), k * .82), rim = (x, y) => x === 1 || x === 14 || y === 2 || y === 15;
+    D.chest_side = this.make((x, y) => rim(x, y) || x < 1 || x > 14 || y < 2 ? dark(W2, .48) : y === 7 ? dark(W2, .34) : plank(x, y, y < 7 ? 1.08 : 1));
+    D.chest_front = this.make((x, y) => x > 6 && x < 9 && y > 5 && y < 10 ? (y === 8 ? [70, 74, 92] : x === 7 ? [226, 230, 240] : [164, 170, 188]) : this.px('chest_side', x, y));
+    D.chest_top = this.make((x, y) => x < 2 || y < 2 || x > 13 || y > 13 ? dark(W2, .48) : plank(x, y, 1.08));
+    for (const [n, c] of [['iron', [214, 218, 228]], ['gold', [248, 204, 72]], ['diamond', [104, 224, 222]]]) D[n + '_block'] = this.make((x, y) => { const d = Math.min(x, y, 15 - x, 15 - y); return tone(c, d === 0 ? (x + y < 15 ? 1.16 : .68) : d === 1 ? (x + y < 15 ? .9 : 1.08) : (x + y) % 9 < 2 ? 1.16 : d === 2 && (x === y || x === 15 - y) ? .7 : 1); });
+    for (const [n, k] of [['farmland', .82], ['farmland_wet', .5]]) D[n] = this.make((x, y) => tone(this.px('dirt', x, y), k * [1.12, 1, .72, .9][y & 3]));
+    for (let s = 0; s < 4; s++) {
+      const stem = [[92, 176, 62], [104, 180, 60], [150, 176, 62], [214, 176, 72]][s], top = [4, 7, 10, 12][s];
+      D['wheat' + s] = this.make((x, y) => { const c = x >> 1, lean = H(c, 2, 9) > .5 ? 1 : 0, h = top - (H(c, 1, 4) * 3 | 0), up = 15 - y; if (s === 3) { const q = x & 3, H4 = top - (H(x >> 2, 1, 4) * 4 | 0), e = up - H4 + 6; if (up > H4 + 1 || q === 3) return null; if (e < 0) return q === 1 ? tone(stem, .72 + up * .03) : null; if (e > 6) return q === 1 ? [250, 226, 140] : null; return q === 1 ? [214, 160, 58] : (e + (q >> 1)) % 2 ? [250, 214, 108] : null; } if (up > h) return null; return (x & 1) === (up > h / 2 ? lean : 0) ? tone(stem, .8 + up * .03) : null; });
+      D['carrot' + s] = this.make((x, y) => { const up = 15 - y, h = [3, 5, 7, 8][s], c = x % 5; if (s === 3 && up < 2 && (c === 2 || c === 1)) return [238, 132, 44]; return up <= h && (c === 2 || (up > 1 && (c === 1 || c === 3) && (up + c) % 2 && up > h - 5)) ? tone([70, 164, 58], .75 + up * .06) : null; });
+    }
+
+    // Item icons
+    D.door = this.make((x, y) => x < 4 || x > 11 ? null : this.px(y < 8 ? 'door_top' : 'door_bottom', (x - 4) * 2, y * 2 % 16));
+    D.wire_icon = this.make((x, y) => (Math.abs(x - 7.5) < 1.5 && y > 1 && y < 14) || (Math.abs(y - 7.5) < 1.5 && x > 1 && x < 14) ? this.px('signal_wire', x, y) : null);
+    const shaft = (n, x0 = 2, y0 = 13) => [[line(n, i => [x0 + i, y0 - i]), [150, 100, 58]], [line(n, i => [x0 + 1 + i, y0 - i]), [104, 66, 38]]];
+    const outline = d => { const src = d.slice(), solid = (x, y) => x >= 0 && y >= 0 && x < 16 && y < 16 && src[(y * 16 + x) * 4 + 3]; return this.make((x, y) => solid(x, y) ? Array.from(src.slice((y * 16 + x) * 4, (y * 16 + x) * 4 + 4)) : solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1) ? [48, 28, 26] : null); };
+    const tool = (...l) => outline(this.dots(l)), hi = [214, 166, 104], lo = [168, 118, 70];
+    D.stick = tool(...shaft(9, 3, 12));
+    D.wood_pickaxe = tool(...shaft(10), [[[5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [10, 3], [11, 4], [12, 5], [12, 6], [13, 7], [13, 8], [13, 9], [13, 10]], hi], [[[6, 3], [7, 3], [8, 3], [9, 4], [10, 4], [10, 5], [11, 5], [11, 6], [12, 7], [12, 8], [12, 9]], lo]);
+    D.wood_axe = tool(...shaft(11), [[...rect(7, 2, 4, 1), ...rect(6, 3, 6, 1), ...rect(5, 4, 6, 1)], hi], [[...rect(5, 5, 6, 1), ...rect(6, 6, 4, 1), [6, 7], [7, 7]], lo]);
+    D.wood_shovel = tool(...shaft(9), [[...rect(11, 1, 3, 1), ...rect(10, 2, 4, 1), ...rect(9, 3, 4, 1)], hi], [[...rect(9, 4, 5, 1), ...rect(9, 5, 4, 1), [13, 3], [10, 6], [11, 6]], lo]);
+    D.wood_sword = tool([[[2, 13], [3, 12], [4, 11]], [104, 66, 38]], [line(9, i => [6 + i, 9 - i]), hi], [line(8, i => [6 + i, 10 - i]), lo], [line(8, i => [5 + i, 9 - i]), [234, 194, 136]], [[[3, 8], [4, 9], [5, 10], [6, 11], [7, 12]], [120, 76, 44]]);
+    D.wood_hoe = tool(...shaft(11), [[...rect(6, 2, 7, 1)], hi], [[...rect(5, 3, 7, 1), [5, 4], [6, 4]], lo]);
+    // The same four tools in better materials: only the head changes colour
+    for (const [n, a, b] of [['stone', [176, 176, 186], [122, 122, 134]], ['iron', [236, 239, 246], [168, 176, 194]], ['diamond', [140, 242, 236], [52, 170, 188]]]) for (const t of ['pickaxe', 'axe', 'shovel', 'hoe'])
+      D[n + '_' + t] = this.make((x, y) => { const c = this.px('wood_' + t, x, y), is = k => c[3] && c[0] === k[0] && c[1] === k[1] && c[2] === k[2]; return !c[3] ? null : is(hi) ? a : is(lo) ? b : c; });
+    const art = (ox, oy, rows, pal) => outline(this.make((x, y) => pal[rows[y - oy]?.[x - ox]] || null));
+    D.coal = art(4, 4, ['..kkkk..', '.kkgkkk.', 'kkggkkkk', 'kkkkkkgk', 'kkkkkggk', '.kkkkkk.', '..kkkk..'], { k: [58, 56, 70], g: [112, 110, 130] });
+    for (const [n, c] of [['iron', [218, 222, 232]], ['gold', [250, 206, 74]]]) D[n + '_ingot'] = art(2, 5, ['....aaaaaaa', '...abbbbbbc', '..aaaaaaacc', '..bbbbbbbcc', '.bbbbbbbbc.', '.ddddddddd.'], { a: tone(c, 1.3), b: c, c: tone(c, .72), d: tone(c, .6) });
+    D.diamond = art(4, 4, ['..aaaa..', '.awbbba.', 'awwbbbbc', 'cbbbbbcc', '.cbbbcc.', '..cbcc..', '...cc...'], { w: [240, 255, 255], a: [176, 248, 244], b: [104, 226, 224], c: [48, 160, 180] });
+    D.wheat_seeds = art(4, 5, ['a..b..a.', 'b.a...b.', '...b.a..', '.a...b.a', '.b.a...b', '...b....'], { a: [168, 206, 88], b: [112, 146, 50] });
+    D.wheat = art(3, 2, ['......yo.y', '.....yoyyo', '....yoyoy.', '...yoyoyo.', '...sogoy..', '..sgsoy...', '.gsgs.....', 'gsgs......', 'sg.g......', 'g.........'], { y: [250, 214, 110], o: [212, 160, 58], s: [186, 160, 74], g: [140, 124, 54] });
+    D.bread = art(2, 5, ['...aaaaaaa..', '.aabaabaaba.', 'aabaabaabaac', 'abbbbbbbbbcc', 'cbbbbbbbbcc.', '.cccccccc...'], { a: [226, 164, 84], b: [190, 124, 54], c: [140, 86, 38] });
+    D.carrot = art(3, 2, ['......g.g.', '.......gg.', '....oogg.g', '...oaoog..', '...aaoo...', '..oaoo....', '..aoc.....', '.aoc......', '.oc.......', 'c.........'], { g: [84, 176, 66], o: [240, 136, 44], a: [255, 178, 90], c: [196, 92, 24] });
+    const fish = c => art(1, 4, ['....bbbbb...b', '..bbaaaabb.bb', '.bkaaaaaaabb.', 'baaawwwaaab..', '.bawwwwaabbb.', '..bbbbbb...bb', '....bb......b'], { a: c, b: tone(c, .7), w: tone(c, 1.35), k: [24, 22, 34] });
+    D.raw_fish = fish([112, 154, 186]); D.cooked_fish = fish([206, 138, 74]);
+    D.egg = art(5, 3, ['..ww..', '.wwee.', 'wweeee', 'weeeee', 'eeeees', 'eeeess', '.eess.'], { w: [255, 252, 244], e: [240, 224, 200], s: [206, 184, 156] });
+    D.fried_egg = art(2, 4, ['...www.....', '.wwwwwww...', 'wwwyyywwww.', 'wwyoyyywwww', '.wwyyyywww.', '..swyywwws.', '....ssss...'], { w: [252, 250, 244], y: [250, 196, 54], o: [255, 232, 140], s: [214, 206, 196] });
+    D.golden_apple = this.make((x, y) => { const c = this.px('apple', x, y); return !c[3] ? null : c[0] > c[1] * 1.6 ? [Math.min(255, 110 + c[0] * .8), 70 + c[0] * .66, 40] : c; });
+    const pail = f => art(3, 3, ['.h......h.', 'h.hhhhhh.h', 'aaaaaaaaab', f ? 'affffffffb' : 'akkkkkkkkb', '.acccccbb.', '.acccccbb.', '.acccccbb.', '..accccb..', '..bbbbbb..'], { h: [150, 156, 172], a: [240, 243, 248], c: [206, 211, 222], b: [138, 146, 164], k: [70, 72, 88], f });
+    D.bucket = pail(null); D.water_bucket = pail([86, 142, 240]); D.milk_bucket = pail([250, 248, 240]);
+    D.shears = art(2, 2, ['.a........a', '.aa......aa', '..aa....aa.', '...ab..ba..', '....abba...', '.....kb....', '....r..r...', '..rrr..rrr.', '.r..r..r..r', '.r..r..r..r', '..rr....rr.'], { a: [234, 238, 246], b: [164, 172, 190], k: [80, 84, 100], r: [206, 66, 74] });
+    D.fishing_rod = tool(...shaft(11, 1, 13), [[[12, 3], [13, 3], [13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9]], [226, 228, 238]], [[[13, 10], [12, 11], [13, 11]], [226, 72, 72]], [[[13, 12]], [250, 250, 250]]);
+    D.boat = art(1, 5, ['a............a', 'aa..........ac', 'bbaaaaaaaaaabc', '.bbbbbbbbbbbc.', '.cbbcbbbcbbcc.', '..cccccccccc..'], { a: [222, 172, 106], b: [178, 126, 70], c: [122, 80, 44] });
+    D.selection_wand = tool([line(9, i => [3 + i, 12 - i]), [250, 205, 80]], [line(9, i => [4 + i, 12 - i]), [190, 138, 40]], [[[12, 2], [11, 3], [12, 3], [13, 3], [12, 4]], [180, 150, 255]], [[[12, 3]], [240, 235, 255]]);
+  },
+
+  upload(gl, names, data) {
+    const t = gl.createTexture(), n = names.length, all = new Uint8Array(1024 * n);
+    names.forEach((k, i) => { // clear pixels take the average colour so mipmaps do not get dark edges
+      const d = data[k], a = data === this.data ? this.avg(k) : [90, 80, 80], o = i * 1024; all.set(d, o);
+      for (let p = 0; p < 1024; p += 4) if (!d[p + 3]) { all[o + p] = a[0]; all[o + p + 1] = a[1]; all[o + p + 2] = a[2]; }
+    });
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 4, gl.RGBA8, 16, 16, n);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 16, 16, n, gl.RGBA, gl.UNSIGNED_BYTE, all);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
+    return t;
+  },
+
+  // ---------- Inventory icons: flat art, or the block's own boxes drawn in isometric view ----------
+  icons: {},
+  canvasOf(n) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(this.data[n]), 16, 16), 0, 0); return c; },
+  icon(key) {
+    if (this.icons[key]) return this.icons[key];
+    const it = ITEM[key], c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 48; g.imageSmoothingEnabled = false;
+    if (it.flat) g.drawImage(this.canvasOf(it.icon), 0, 0, 48, 48);
+    else {
+      const b = BLOCKS[it.block], m = itemMeta(b), boxes = shapeBoxes(b, m, itemNear(b)).slice().sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2]));
+      const src = b.tex.map(n => { const l = this.canvasOf(n), d = [1, 0.8, 0.6].map(k => { const t = document.createElement('canvas'); t.width = t.height = 16; const h = t.getContext('2d'); h.drawImage(l, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = `rgba(10,6,30,${1 - k})`; h.fillRect(0, 0, 16, 16); return t; }); return d; });
+      const S = 22, P = (x, y, z) => [24 + (x - z) * S, 13 + (x + z) * S / 2 - (y - 1) * S * 1.1]; // viewed from +x +y +z
+      const face = (im, o, u, v, sx, sy, sw, sh) => { g.setTransform((u[0] - o[0]) / sw, (u[1] - o[1]) / sw, (v[0] - o[0]) / sh, (v[1] - o[1]) / sh, o[0], o[1]); g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh); };
+      for (const [x0, y0, z0, x1, y1, z1] of boxes) {
+        const w = (a, b) => Math.max(1, (b - a) * 16), fit = b.shape === 'torch' || b.shape === 'lantern', q = (a, b) => fit ? [0, 16] : [Math.min(15, Math.max(0, a * 16)), w(a, b)];
+        const [ux, uw] = q(x0, x1), [zx, zw] = q(z0, z1), [vy, vh] = q(1 - y1, 1 - y0), [rz, rw] = q(1 - z1, 1 - z0);
+        face(src[1][0], P(x0, y1, z0), P(x1, y1, z0), P(x0, y1, z1), ux, zx, uw, zw);
+        face(b.front ? this.canvasOf(b.front) : src[0][1], P(x0, y1, z1), P(x1, y1, z1), P(x0, y0, z1), ux, vy, uw, vh);
+        face(src[0][2], P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z1), rz, vy, rw, vh);
+      }
+    }
+    return this.icons[key] = c.toDataURL();
+  }
+};
+// Darker shades lean towards violet, lighter ones towards white
+function tone(c, k) { return k < 1 ? [c[0] * k, c[1] * k, c[2] * k + (1 - k) * 14, c[3]] : [c[0] + (255 - c[0]) * (k - 1), c[1] + (255 - c[1]) * (k - 1), c[2] + (255 - c[2]) * (k - 1), c[3]]; }
+// How a block is posed when it is an item rather than part of the world
+const itemMeta = b => b.shape === 'torch' || b.shape === 'sign' ? 4 : b.shape === 'stair' ? 1 : b.shape === 'chair' ? 1 : 0;
+const itemNear = b => s => b.shape === 'fence' && (s & 1) ? ID.fence : 0;
