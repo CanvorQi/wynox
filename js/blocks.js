@@ -27,18 +27,19 @@ function block(key, name, code, o = {}) {
   b.water = b.shape === 'water';
   b.wet = b.water || !!b.waterlogged;
   b.opaque = b.full && !b.clear && !b.stained;
-  b.walk = b.plant || b.water || ['air', 'ladder', 'sign', 'lever', 'button', 'plate', 'wire', 'carpet', 'lily_pad', 'torch'].includes(b.shape);
+  b.walk = b.plant || b.water || ['air', 'ladder', 'sign', 'lever', 'button', 'plate', 'wire', 'carpet', 'lily_pad', 'torch', 'cable'].includes(b.shape);
   BLOCKS.push(b); ID[key] = b.id;
   if (code) item(b.item || key, name, code, { block: b.id, flat: b.flat ?? (b.plant || ['ladder', 'pane', 'wire', 'door', 'lily_pad'].includes(b.shape)), icon: b.icon || b.tex[0], food: b.food });
   return b;
 }
 const RED_KEYS = ['lever', 'button', 'pressure_plate', 'signal_wire', 'lamp_off', 'signal_block', 'signal_torch', 'repeater', 'piston', 'sticky_piston', 'note_block', 'tnt', 'red_dust'];
-const GEAR_KEYS = ['selection_wand', 'bucket', 'water_bucket', 'shears', 'fishing_rod', 'boat', 'flint_and_steel'];
+const GEAR_KEYS = ['key', 'selection_wand', 'bucket', 'water_bucket', 'shears', 'fishing_rod', 'boat', 'flint_and_steel'];
 const DECOR_SHAPES = ['carpet', 'table', 'chair', 'lantern', 'torch', 'sign', 'pane'];
 const WILD = /ore$|log$|leaf$|^(grass|dirt|sand|gravel|stone|snow|water|mud|clay|bedrock|basalt|ash|obsidian|magma|ice|packed_ice|crystal_grass|dry_grass|crystal)$/;
-const TABS = [['all', 'grass'], ['build', 'cobblestone'], ['decor', 'lantern'], ['nature', 'flower_yellow'], ['red', 'red_dust'], ['gear', 'iron_pickaxe'], ['food', 'bread'], ['stuff', 'iron_ingot'], ['eggs', 'spawn_cow']];
+const MOD_IDS = ['tech', 'econ'];
+const TABS = [['all', 'grass'], ['build', 'cobblestone'], ['decor', 'lantern'], ['nature', 'flower_yellow'], ['red', 'red_dust'], ['gear', 'iron_pickaxe'], ['food', 'bread'], ['stuff', 'iron_ingot'], ['eggs', 'spawn_cow'], ['tech', 'grinder'], ['econ', 'sell_box']];
 function tabOf(i) { // which creative tab an item is listed under
-  const b = i.block != null && BLOCKS[i.block];
+  const b = i.block != null && BLOCKS[i.block]; if (i.mod) return i.mod;
   if (i.spawn) return 'eggs'; if (RED_KEYS.includes(i.key)) return 'red'; if (i.tool || i.dmg || GEAR_KEYS.includes(i.key)) return 'gear'; if (i.food) return 'food'; if (!b) return 'stuff';
   if (['plant', 'cactus', 'lily_pad', 'bamboo'].includes(b.shape) || WILD.test(i.key) || ['fallen_leaves', 'pink_petals'].includes(i.key)) return 'nature';
   if (DECOR_SHAPES.includes(b.shape) || /wool|stained|_clay$|lamp|light_block|bookshelf|furnace|chest/.test(i.key)) return 'decor';
@@ -171,7 +172,16 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   block('tnt', 'TNT', '46:0', { hard: 50, snd: 'plant', tex: ['tnt_side', 'tnt_top', 'tnt_bottom'] });
   block('tnt_lit', 'TNT', null, { hard: 50, snd: 'plant', tex: ['tnt_lit', 'tnt_top', 'tnt_bottom'], emit: 12 });
   block('fire', 'Fire', null, { ...plant, hard: 0, snd: 'plant', emit: 15, harm: true, soft: true });
-  flat('flint', 'Flint', '318:0'); flat('flint_and_steel', 'Flint and Steel', '259:0', { max: 1 });
+  flat('flint', 'Flint', '318:0'); flat('key', 'Key', '1004:0', { max: 1 });
+  [['copper', 'Copper'], ['tin', 'Tin'], ['aluminium', 'Aluminium'], ['bronze', 'Bronze'], ['steel', 'Steel']].forEach(([k, n], i) => flat(k + '_ingot', n + ' Ingot', (1140 + i) + ':0'));
+  [['copper', 'Copper'], ['tin', 'Tin'], ['iron', 'Iron'], ['gold', 'Gold'], ['aluminium', 'Aluminium']].forEach(([k, n], i) => flat(k + '_dust', n + ' Dust', (1150 + i) + ':0'));
+  flat('lithium', 'Lithium Crystal', '1160:0'); flat('copper_wire', 'Copper Wire', '1161:0'); flat('circuit', 'Circuit Board', '1162:0'); flat('motor', 'Motor', '1163:0');
+  [['bronze', 'Bronze', 3, 5.5], ['steel', 'Steel', 4, 6.5]].forEach(([k, n, tier, dmg], i) => { ['pickaxe', 'axe', 'shovel'].forEach((t, j) => flat(k + '_' + t, n + ' ' + cap(t), (1170 + i * 4 + j) + ':0', { tool: t, tier, max: 1 })); flat(k + '_sword', n + ' Sword', (1173 + i * 4) + ':0', { dmg, max: 1 }); });
+  [['copper', 'Copper'], ['steel', 'Steel'], ['aluminium', 'Aluminium']].forEach(([k, n], i) => flat(k + '_plate', n + ' Plate', (1181 + i) + ':0'));
+  flat('flour', 'Flour', '1184:0'); flat('processor', 'Processor', '1185:0'); flat('speed_module', 'Speed Module', '1186:0', { max: 16 });
+  flat('paper', 'Paper', '1190:0'); flat('book', 'Book', '1191:0', { max: 1, book: true });
+  flat('guide_tech', 'Tech Mod Guide', '1192:0', { max: 1, guide: 'tech' }); flat('guide_econ', 'Economy Mod Guide', '1193:0', { max: 1, guide: 'econ' });
+  flat('drill', 'Electric Drill', '1180:0', { tool: 'drill', tier: 4, max: 1 }); flat('flint_and_steel', 'Flint and Steel', '259:0', { max: 1 });
   EGGS.forEach(([t, n], i) => flat('spawn_' + t, n + ' Spawn Egg', '383:' + i, { spawn: t }));
   [['stone', 'Stone'], ['iron', 'Iron'], ['diamond', 'Diamond']].forEach(([k, n], i) => flat(k + '_sword', n + ' Sword', '268:' + (i + 1), { max: 1, dmg: 5 + i }));
   flat('raw_meat', 'Raw Meat', '363:0', { food: 3 }); flat('cooked_meat', 'Cooked Meat', '364:0', { food: 8 });
@@ -189,6 +199,32 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   block('note_block', 'Note Block', '25:0', { ...axe, hard: 400 });
   block('checkpoint', 'Checkpoint', '1001:0', { hard: Infinity, snd: 'glass', emit: 10 });
   block('finish', 'Finish', '1002:0', { hard: Infinity, snd: 'glass', emit: 12 });
+  block('locked_door', 'Locked Door', '1003:0', { hard: Infinity, snd: 'glass' });
+  // Tech mod
+  const steel = { ...pick, hard: 700, snd: 'glass' }, machine = (m, p) => ({ ...steel, box: 'machine', machine: m, power: p, tex: [m + '_side', 'machine_top', 'machine_top'], front: m + '_front' });
+  block('copper_ore', 'Copper Ore', '1100:0', { ...pick, hard: 800, level: 2 }); block('tin_ore', 'Tin Ore', '1101:0', { ...pick, hard: 800, level: 2 });
+  block('bauxite_ore', 'Bauxite Ore', '1102:0', { ...pick, hard: 850, level: 2 }); block('lithium_ore', 'Lithium Ore', '1103:0', { ...pick, hard: 950, level: 3, emit: 6 });
+  block('copper_block', 'Copper Block', '1104:0', { ...pick, hard: 900, level: 2 }); block('bronze_block', 'Bronze Block', '1105:0', { ...pick, hard: 900, level: 2 }); block('steel_block', 'Steel Block', '1106:0', { ...pick, hard: 1200, level: 2 });
+  block('steel_beam', 'Steel Beam', '1107:0', { ...pick, hard: 1000, tex: ['steel_beam', 'steel_beam_end', 'steel_beam_end'], axis: true });
+  for (const [c, n, i] of [['gray', 'Gray', 0], ['white', 'White', 1], ['yellow', 'Yellow', 2], ['blue', 'Blue', 3]]) block('concrete_' + c, n + ' Concrete', (1108 + i) + ':0', { ...pick, hard: 700 });
+  block('industrial_glass', 'Industrial Glass', '1112:0', { ...glass, hard: 600 }); block('panel_lamp', 'Panel Lamp', '1113:0', { ...pick, hard: 300, snd: 'glass', emit: 15 });
+  block('cable', 'Copper Cable', '1114:0', { shape: 'cable', hard: 100, snd: 'cloth', power: 'cable', tex: 'cable' });
+  block('coal_generator', 'Coal Generator', '1115:0', machine('generator', 'gen'));
+  block('solar_panel', 'Solar Panel', '1116:0', { ...steel, shape: 'panel', power: 'gen', tex: ['machine_top', 'solar_top', 'machine_top'] });
+  block('wind_turbine', 'Wind Turbine', '1117:0', { ...steel, power: 'gen', tex: ['turbine_side', 'machine_top', 'machine_top'] });
+  block('battery', 'Battery', '1118:0', { ...steel, power: 'store', tex: ['battery_side', 'battery_top', 'battery_top'] });
+  block('grinder', 'Grinder', '1119:0', machine('grinder', 'use')); block('electric_furnace', 'Electric Furnace', '1120:0', machine('efurnace', 'use')); block('charger', 'Charging Station', '1121:0', machine('charger', 'use'));
+  block('conveyor', 'Conveyor Belt', '1122:0', { ...steel, hard: 300, shape: 'belt', belt: true, tex: ['belt_side', 'belt_top', 'machine_top'] });
+  block('pipe', 'Item Pipe', '1123:0', { ...steel, hard: 200, shape: 'pipe', tex: 'pipe' }); block('extractor', 'Extractor Pipe', '1124:0', { ...steel, hard: 200, shape: 'pipe', pull: true, tex: 'extractor' });
+  // Economy mod
+  block('sell_box', 'Sell Box', '1130:0', { ...axe, hard: 500, box: 'chest', tex: ['sell_box_side', 'sell_box_top', 'sell_box_top'] });
+  // Tech mod, automation
+  block('wire_mill', 'Wire Mill', '1125:0', machine('mill', 'use')); block('press', 'Metal Press', '1126:0', machine('press', 'use')); block('assembler', 'Assembler', '1127:0', machine('assembler', 'use'));
+  block('robot_arm', 'Robot Arm', '1128:0', { ...steel, hard: 300, shape: 'arm', power: 'use', machine: 'arm', tex: ['arm_side', 'arm_top', 'machine_top'] });
+  block('sorter', 'Sorter Pipe', '1129:0', { ...steel, hard: 200, shape: 'pipe', box: 'machine', machine: 'sorter', tex: 'sorter' });
+  block('counter', 'Fill Counter', '1132:0', { ...steel, counter: true, tex: ['counter_side', 'counter_top', 'machine_top'] });
+  block('big_battery', 'Large Battery', '1133:0', { ...steel, power: 'big', tex: ['big_battery_side', 'battery_top', 'battery_top'] });
+  block('market', 'Market Terminal', '1131:0', { ...steel, tex: ['market_side', 'machine_top', 'machine_top'], front: 'market_front' });
 }
 
 const DROPS = { [ID.door_top]: ID.door_bottom, [ID.lamp_on]: ID.lamp_off, [ID.crystal_lamp_on]: ID.crystal_lamp, [ID.furnace_on]: ID.furnace, [ID.farmland]: ID.dirt, [ID.farmland_wet]: ID.dirt, [ID.tnt_lit]: ID.tnt, [ID.signal_torch_off]: ID.signal_torch, [ID.repeater_on]: ID.repeater };
@@ -217,6 +253,7 @@ function dropsOf(c) {
     case ID.leaf: return Math.random() < 0.1 ? [['leaf', 1], ['apple', 1]] : [['leaf', 1]];
     case ID.red_ore: return [['red_dust', r(4, 5)]];
     case ID.piston_head: return [];
+    case ID.lithium_ore: return [['lithium', 1 + (Math.random() < .5)]];
     case ID.gravel: return Math.random() < 0.15 ? [['flint', 1]] : [['gravel', 1]];
   }
   return ITEM_OF[b.id] ? [[ITEM_OF[b.id], 1]] : [];
@@ -242,7 +279,7 @@ function arm(side, hw, y0, y1, s) {
 }
 const legs = (d, top) => [-1, 1].flatMap(x => [-1, 1].map(z => [0.5 + x * d - 0.0625, 0, 0.5 + z * d - 0.0625, 0.5 + x * d + 0.0625, top, 0.5 + z * d + 0.0625]));
 const WIRED = new Set(['wire', 'lever', 'button', 'plate', 'door', 'trapdoor', 'repeater', 'piston']);
-const WIRED_IDS = new Set(['lamp_off', 'lamp_on', 'crystal_lamp', 'crystal_lamp_on', 'signal_block', 'signal_torch', 'signal_torch_off', 'note_block', 'tnt'].map(k => ID[k]));
+const WIRED_IDS = new Set(['counter', 'lamp_off', 'lamp_on', 'crystal_lamp', 'crystal_lamp_on', 'signal_block', 'signal_torch', 'signal_torch_off', 'note_block', 'tnt'].map(k => ID[k]));
 const wired = b => WIRED.has(b.shape) || WIRED_IDS.has(b.id);
 // a box that runs from a to b along direction d (the rest of the cell is inset by s)
 const along = (d, a, b, s = 0) => { const lo = [s, s, s], hi = [1 - s, 1 - s, 1 - s]; for (let k = 0; k < 3; k++) if (d[k]) { lo[k] = d[k] > 0 ? a : 1 - b; hi[k] = d[k] > 0 ? b : 1 - a; } return [...lo, ...hi]; };
@@ -281,6 +318,11 @@ function shapeBoxes(b, m, near) {
       return [[0.375, 0, 0.375, 0.625, 0.0625, 0.625], ...s.map(k => arm(k, 0.125, 0, 0.0625, 0.125))];
     }
     case 'carpet': return [[0, 0, 0, 1, 0.0625, 1]];
+    case 'cable': { let s = link(n => !!n.power); if (!s.length) s = [1, 3]; return [[0.375, 0, 0.375, 0.625, 0.1875, 0.625], ...s.map(k => arm(k, 0.09, 0, 0.15, 0.125))]; }
+    case 'pipe': return [[0.3125, 0, 0.3125, 0.6875, 0.375, 0.6875], ...link(n => n.shape === 'pipe' || !!n.box).map(k => arm(k, 0.125, 0.0625, 0.3125, 0.1875))];
+    case 'panel': return [[0, 0, 0, 1, 0.25, 1]];
+    case 'arm': { const f = m & 3; return [[0.15, 0, 0.15, 0.85, 0.25, 0.85], [0.4, 0.25, 0.4, 0.6, 0.75, 0.6], arm(f, 0.07, 0.62, 0.74, 0.1), arm(f, 0.13, 0.42, 0.62, 0.36)]; } // base, pole, boom and the claw over the box in front
+    case 'belt': { const [sx, , sz] = SIDES[m & 3], rail = sx ? [[0, 0.125, 0, 1, 0.1875, 0.0625], [0, 0.125, 0.9375, 1, 0.1875, 1]] : [[0, 0.125, 0, 0.0625, 0.1875, 1], [0.9375, 0.125, 0, 1, 0.1875, 1]], c = 0.5 + 0.3 * (sx || sz), tip = sx ? [c - .06, 0.125, 0.4, c + .06, 0.16, 0.6] : [0.4, 0.125, c - .06, 0.6, 0.16, c + .06]; return [[0, 0, 0, 1, 0.125, 1], ...rail, tip]; } // rails along the way it runs, a bump at the front
     case 'lily_pad': return [[0, -0.13, 0, 1, -0.11, 1]]; // rests on the lowered water surface
     case 'chest': return [[0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]];
     case 'cactus': return [[0.0625, 0, 0.0625, 0.9375, 1, 0.9375]];
@@ -298,6 +340,7 @@ function shapeBoxes(b, m, near) {
 }
 function solidBoxes(b, m, near) {
   if (b.walk) return [];
+  if (b.shape === 'belt') return [[0, 0, 0, 1, 0.125, 1]]; // rails and the arrow bump do not snag what it carries
   if (b.shape === 'fence') return [[0.375, 0, 0.375, 0.625, 1.5, 0.625], ...[0, 1, 2, 3].filter(s => { const n = blk(near(s)); return n.shape === 'fence' || n.full; }).map(s => arm(s, 0.125, 0, 1.5, 0.125))];
   return shapeBoxes(b, m, near);
 }
@@ -322,11 +365,40 @@ const RECIPES = [
   ['sandstone', 1, ['sand', 4]], ['glass', 2, ['sand', 2], ['coal', 1]], ['glass_pane', 16, ['glass', 6]],
   ['lever', 1, ['stick', 1], ['cobblestone', 1]], ['button', 1, ['stone', 1]], ['pressure_plate', 1, ['stone', 2]], ['signal_wire', 8, ['iron_ingot', 1]], ['lamp_off', 1, ['glass', 1], ['coal', 2]],
   ['yellow_wool', 1, ['flower_yellow', 2]], ['blue_wool', 1, ['flower_blue', 2]], ['purple_wool', 1, ['flower_purple', 2]], ['red_wool', 1, ['mushroom', 2]], ['green_wool', 1, ['cactus', 1]], ['white_wool', 1, ['tall_grass', 4]],
-  ...COLORS.map(c => ['carpet_' + c, 3, [c + '_wool', 2]]), ...COLORS.map(c => ['stained_glass_' + c, 8, ['glass', 8], [c + '_wool', 1]])
+  ...COLORS.map(c => ['carpet_' + c, 3, [c + '_wool', 2]]), ...COLORS.map(c => ['stained_glass_' + c, 8, ['glass', 8], [c + '_wool', 1]]),
+  // Tech mod
+  ['bronze_ingot', 4, ['copper_ingot', 3], ['tin_ingot', 1]], ['copper_wire', 3, ['copper_ingot', 1]], ['cable', 6, ['copper_wire', 3], ['white_wool', 1]], ['circuit', 1, ['copper_wire', 2], ['red_dust', 2], ['aluminium_ingot', 1]],
+  ['motor', 1, ['steel_ingot', 2], ['copper_wire', 4]], ['battery', 1, ['lithium', 4], ['steel_ingot', 2], ['circuit', 1]], ['coal_generator', 1, ['furnace', 1], ['motor', 1], ['copper_ingot', 4]],
+  ['solar_panel', 1, ['glass', 3], ['circuit', 1], ['aluminium_ingot', 2]], ['wind_turbine', 1, ['motor', 1], ['aluminium_ingot', 4], ['steel_ingot', 2]], ['grinder', 1, ['motor', 1], ['steel_ingot', 4], ['flint', 2]],
+  ['electric_furnace', 1, ['furnace', 1], ['circuit', 1], ['copper_wire', 4]], ['charger', 1, ['circuit', 1], ['lithium', 2], ['steel_ingot', 2]], ['conveyor', 6, ['motor', 1], ['bronze_ingot', 3], ['white_wool', 3]],
+  ['pipe', 8, ['bronze_ingot', 3], ['glass', 2]], ['extractor', 1, ['pipe', 1], ['circuit', 1]], ['drill', 1, ['motor', 1], ['steel_ingot', 3], ['diamond', 1], ['lithium', 2], ['circuit', 1]],
+  ...['bronze', 'steel'].flatMap(m => [[m + '_pickaxe', 1, [m + '_ingot', 3], ['stick', 2]], [m + '_axe', 1, [m + '_ingot', 3], ['stick', 2]], [m + '_shovel', 1, [m + '_ingot', 1], ['stick', 2]], [m + '_sword', 1, [m + '_ingot', 2], ['stick', 1]], [m + '_block', 1, [m + '_ingot', 9]], [m + '_ingot', 9, [m + '_block', 1]]]),
+  ['copper_block', 1, ['copper_ingot', 9]], ['copper_ingot', 9, ['copper_block', 1]], ['steel_beam', 4, ['steel_ingot', 3]], ['concrete_gray', 8, ['sand', 4], ['gravel', 4]],
+  ['concrete_white', 8, ['concrete_gray', 8], ['white_wool', 1]], ['concrete_yellow', 8, ['concrete_gray', 8], ['flower_yellow', 1]], ['concrete_blue', 8, ['concrete_gray', 8], ['flower_blue', 1]],
+  ['industrial_glass', 4, ['glass', 4], ['steel_ingot', 1]], ['panel_lamp', 2, ['industrial_glass', 1], ['lithium', 1], ['copper_wire', 1]],
+  // Economy mod
+  ['wire_mill', 1, ['motor', 1], ['steel_ingot', 4], ['copper_ingot', 2]], ['press', 1, ['motor', 1], ['steel_ingot', 5], ['iron_block', 1]],
+  ['processor', 1, ['circuit', 2], ['gold_ingot', 1], ['lithium', 1], ['steel_plate', 1]], ['assembler', 1, ['steel_plate', 4], ['circuit', 2], ['motor', 1]],
+  ['robot_arm', 1, ['steel_plate', 2], ['motor', 1], ['circuit', 1]], ['sorter', 2, ['pipe', 2], ['circuit', 1]], ['counter', 1, ['circuit', 1], ['red_dust', 2], ['copper_plate', 2]],
+  ['speed_module', 1, ['processor', 1], ['red_dust', 4], ['copper_plate', 2]], ['big_battery', 1, ['battery', 4], ['processor', 1], ['steel_plate', 4]],
+  ['guide_tech', 1, ['book', 1], ['copper_ingot', 1]], ['guide_econ', 1, ['book', 1], ['gold_ingot', 1]],
+  ['sell_box', 1, ['chest', 1], ['gold_ingot', 1]], ['market', 1, ['iron_ingot', 4], ['glass', 1], ['red_dust', 2]],
+  ['paper', 3, ['bamboo', 3]], ['paper', 2, ['wheat', 3]], ['book', 1, ['paper', 3], ['white_wool', 1]]
 ].map(([out, n, ...need]) => ({ out, n, need }));
 
+// Grinder: one ore gives two dusts
+const MILL = { copper_ingot: ['copper_wire', 4] }, PRESS = { copper_ingot: ['copper_plate', 1], steel_ingot: ['steel_plate', 1], aluminium_ingot: ['aluminium_plate', 1] };
+const GRIND = { wheat: ['flour', 1], copper_ore: ['copper_dust', 2], tin_ore: ['tin_dust', 2], iron_ore: ['iron_dust', 2], gold_ore: ['gold_dust', 2], bauxite_ore: ['aluminium_dust', 2], cobblestone: ['gravel', 1], gravel: ['sand', 1], crystal: ['lithium', 1] };
+
+// Which mod each item belongs to: without that mod a world never shows, makes or sells it
+for (const [mod, keys] of [['tech', ['copper_ore', 'tin_ore', 'bauxite_ore', 'lithium_ore', 'copper_block', 'bronze_block', 'steel_block', 'steel_beam', 'concrete_gray', 'concrete_white', 'concrete_yellow', 'concrete_blue', 'industrial_glass', 'panel_lamp', 'cable', 'coal_generator', 'solar_panel', 'wind_turbine', 'battery', 'grinder', 'electric_furnace', 'charger', 'conveyor', 'pipe', 'extractor',
+  'copper_ingot', 'tin_ingot', 'aluminium_ingot', 'bronze_ingot', 'steel_ingot', 'copper_dust', 'tin_dust', 'iron_dust', 'gold_dust', 'aluminium_dust', 'lithium', 'copper_wire', 'circuit', 'motor', 'bronze_pickaxe', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'steel_pickaxe', 'steel_axe', 'steel_shovel', 'steel_sword', 'drill',
+  'wire_mill', 'press', 'assembler', 'robot_arm', 'sorter', 'counter', 'big_battery', 'copper_plate', 'steel_plate', 'aluminium_plate', 'flour', 'processor', 'speed_module', 'guide_tech']], ['econ', ['sell_box', 'market', 'guide_econ']]]) for (const k of keys) ITEM[k].mod = mod;
+// Tech levels: with the Economy mod on in survival, these are bought at the market terminal
+for (const [lvl, keys] of [[2, ['solar_panel', 'wind_turbine', 'battery', 'electric_furnace', 'charger', 'drill', 'panel_lamp', 'circuit', 'extractor']], [3, ['assembler', 'robot_arm', 'sorter', 'counter', 'processor']], [4, ['speed_module', 'big_battery']]]) for (const k of keys) ITEM[k].lvl = lvl;
+
 // Furnace: what turns into what, and how many items one piece of fuel cooks
-const SMELT = { raw_meat: 'cooked_meat', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
+const SMELT = { flour: 'bread', copper_ore: 'copper_ingot', tin_ore: 'tin_ingot', bauxite_ore: 'aluminium_ingot', copper_dust: 'copper_ingot', tin_dust: 'tin_ingot', iron_dust: 'iron_ingot', gold_dust: 'gold_ingot', aluminium_dust: 'aluminium_ingot', iron_ingot: 'steel_ingot', raw_meat: 'cooked_meat', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
 const FUEL = { bamboo: 0.25, bamboo_planks: 1, coal: 8, coal_ore: 8, crystal: 16, wood: 1, log: 2, spruce_log: 2, acacia_log: 2, cherry_log: 2, crystal_log: 2, stick: 0.5 };
 
 // Chests found in the world: [item, min, max, chance], picked by the structure number kept in the chest's meta

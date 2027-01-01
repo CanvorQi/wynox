@@ -103,7 +103,42 @@ const Tex = {
     D.ice = this.make((x, y) => tone([182, 214, 250], (x + y) % 11 === 0 || (x - y + 16) % 13 === 0 ? 1.25 : .96 + H(x, y, 21) * .06));
     // Red ore circuits
     D.red_ore = this.make((x, y) => { const g = H(x >> 1, y >> 1, 24) > .8; return g ? tone([230, 40, 40], H(x, y, 25) > .5 ? 1.2 : .9) : this.px('stone', x, y); });
+    { // Tech mod blocks
+    const rim = (x, y) => x === 0 || y === 0 || x === 15 || y === 15, plate = (c, k = 1) => (x, y) => tone(c, (rim(x, y) ? .68 : x === 1 || y === 1 ? 1.14 : .94 + H(x, y, 31) * .1) * k);
+    for (const [n, c, s] of [['copper_ore', [222, 126, 74], 92], ['tin_ore', [210, 214, 224], 93], ['bauxite_ore', [196, 110, 80], 94], ['lithium_ore', [246, 130, 214], 95]]) D[n] = this.make((x, y) => { const h = H(x >> 1, y >> 1, s); return h > .78 ? tone(c, .78 + H(x, y, s + 9) * .4) : h > .72 ? tone(this.px('stone', x, y), .7) : this.px('stone', x, y); });
+    for (const [n, c] of [['copper_block', [214, 122, 76]], ['bronze_block', [198, 142, 70]], ['steel_block', [150, 160, 176]]]) D[n] = this.make(plate(c));
+    D.steel_beam = this.make((x, y) => tone([140, 150, 166], x < 3 || x > 12 ? .78 : x === 3 || x === 12 ? 1.15 : .95 + (y % 4 === 0) * .08));
+    D.steel_beam_end = this.make((x, y) => (y < 3 || y > 12 || (x > 5 && x < 10)) ? tone([150, 160, 176], rim(x, y) ? .7 : 1) : [60, 64, 74]);
+    for (const [c, k] of [['gray', [128, 130, 136]], ['white', [222, 224, 226]], ['yellow', [232, 190, 60]], ['blue', [60, 96, 180]]]) D['concrete_' + c] = this.make((x, y) => tone(k, .95 + H(x, y, 41) * .08));
+    D.industrial_glass = this.make((x, y) => rim(x, y) || x === 8 || y === 8 ? [120, 128, 142] : this.px('glass', x, y));
+    D.panel_lamp = this.make((x, y) => rim(x, y) ? [150, 156, 168] : x % 5 === 0 || y % 5 === 0 ? [220, 232, 240] : [255, 252, 236]);
+    D.cable = this.make((x, y) => tone([214, 122, 76], (x + y) % 4 === 0 ? .7 : 1));
+    D.machine_top = this.make((x, y) => (x === 2 || x === 13) && (y === 2 || y === 13) ? [210, 214, 224] : plate([122, 130, 146])(x, y));
+    const mside = (f, c = [110, 118, 134]) => this.make((x, y) => f(x, y) || plate(c)(x, y)), ring = (x, y, a, b) => { const d = Math.hypot(x - 7.5, y - 7.5); return d >= a && d < b; };
+    D.generator_side = mside((x, y) => y > 3 && y < 12 && x > 2 && x < 13 && y % 2 === 0 ? [50, 52, 60] : null); D.generator_front = mside((x, y) => x > 3 && x < 12 && y > 7 && y < 13 ? (y > 10 ? [240, 140, 50] : [40, 36, 44]) : null);
+    D.grinder_side = mside((x, y) => y === 7 || y === 8 ? [230, 190, 60] : null); D.grinder_front = mside((x, y) => ring(x, y, 3, 5.5) ? ((Math.atan2(y - 7.5, x - 7.5) * 4 / Math.PI + 8 | 0) % 2 ? [190, 196, 206] : [80, 86, 96]) : ring(x, y, 0, 3) ? [50, 54, 60] : null);
+    D.efurnace_side = mside((x, y) => x === 7 || x === 8 ? [214, 122, 76] : null); D.efurnace_front = mside((x, y) => x > 3 && x < 12 && y > 3 && y < 12 ? (rim(x - 3, y - 3) ? [60, 60, 70] : [250, 150 + y * 6, 60]) : null);
+    const bolt = [[9, 2], [8, 3], [8, 4], [7, 5], [7, 6], [6, 7], [7, 7], [8, 7], [9, 7], [8, 8], [8, 9], [7, 10], [7, 11], [6, 12]];
+    D.charger_side = mside((x, y) => y === 7 || y === 8 ? [90, 200, 240] : null); D.charger_front = mside((x, y) => bolt.some(([a, b]) => a === x && b === y) ? [250, 220, 70] : null, [70, 78, 96]);
+    D.solar_top = this.make((x, y) => rim(x, y) ? [170, 176, 188] : x % 5 === 0 || y % 5 === 0 ? [120, 140, 180] : [30 + y * 2, 52 + y * 2, 110 + y * 3]);
+    D.turbine_side = mside((x, y) => { const a = Math.atan2(y - 7.5, x - 7.5), d = Math.hypot(x - 7.5, y - 7.5); return d < 6.5 && (a * 3 / Math.PI + 6 | 0) % 2 === 0 && d > 1.2 ? [236, 238, 242] : d <= 1.2 ? [60, 64, 74] : null; });
+    D.battery_side = mside((x, y) => x > 4 && x < 11 && y > 2 && y < 14 ? (rim(x - 4, y - 2) ? [40, 42, 50] : y > 6 ? [80, 220, 110] : [40, 60, 48]) : null, [70, 74, 86]);
+    D.battery_top = mside((x, y) => (ring(x - 3.5, y, 0, 1.8) ? [220, 70, 60] : ring(x + 3.5, y, 0, 1.8) ? [60, 60, 70] : null), [70, 74, 86]);
+    D.belt_top = this.make((x, y) => y % 4 === 0 ? [92, 92, 100] : [44, 44, 50]); D.belt_side = this.make(plate([120, 126, 140]));
+    D.pipe = this.make((x, y) => tone([198, 142, 70], y === 0 || y === 15 ? .7 : y < 4 ? 1.15 : 1)); D.extractor = this.make((x, y) => tone([230, 120, 40], (x + y) % 5 === 0 ? .8 : 1));
+    D.mill_side = mside((x, y) => x === 4 || x === 11 ? [214, 122, 76] : null); D.mill_front = mside((x, y) => ring(x, y, 2, 6) ? (ring(x, y, 3, 4) || ring(x, y, 5, 6) ? [226, 128, 78] : [60, 64, 74]) : null);
+    D.press_side = mside((x, y) => y === 3 || y === 12 ? [60, 64, 74] : null); D.press_front = mside((x, y) => x > 2 && x < 13 && (y === 3 || y === 4) ? [170, 176, 190] : x > 6 && x < 9 && y > 4 && y < 9 ? [120, 126, 140] : x > 2 && x < 13 && y === 12 ? [80, 84, 96] : null);
+    D.assembler_side = mside((x, y) => (x === 7 || x === 8) && y > 2 && y < 13 ? [250, 206, 74] : null, [96, 104, 124]); D.assembler_front = mside((x, y) => x > 2 && x < 13 && y > 2 && y < 13 ? ((x - 3) % 4 === 3 || (y - 3) % 4 === 3 ? [40, 44, 54] : [70, 150, 110]) : null, [96, 104, 124]);
+    D.arm_side = this.make((x, y) => tone([246, 160, 40], y % 4 === 0 ? .78 : 1)); D.arm_top = this.make(plate([90, 96, 110]));
+    D.sorter = this.make((x, y) => tone([150, 90, 210], (x + y) % 5 === 0 ? .8 : 1));
+    D.counter_side = mside((x, y) => x > 3 && x < 12 && y > 4 && y < 11 ? (x > 4 && x < 11 && y > 5 && y < 10 ? ((x + y) % 3 ? [70, 230, 110] : [30, 60, 40]) : [30, 34, 40]) : null); D.counter_top = mside((x, y) => ring(x, y, 0, 2.5) ? [220, 70, 60] : null);
+    D.big_battery_side = mside((x, y) => x > 2 && x < 13 && y > 1 && y < 15 ? (rim(x - 2, y - 1) ? [40, 42, 50] : y > 4 ? [80, 200, 240] : [40, 60, 70]) : null, [60, 64, 78]);
+    D.sell_box_side = this.make((x, y) => { const c = this.px('wood', x, y); return ring(x, y, 0, 3.2) ? (ring(x, y, 2.2, 3.2) ? [200, 150, 40] : [250, 206, 74]) : rim(x, y) || x === y || x === 15 - y ? tone(c, .62) : c; });
+    D.sell_box_top = this.make((x, y) => { const c = this.px('wood', x, y); return rim(x, y) || y % 5 === 0 ? tone(c, .62) : c; });
+    D.market_side = mside((x, y) => y === 3 || y === 12 ? [250, 206, 74] : null); D.market_front = mside((x, y) => x > 1 && x < 14 && y > 1 && y < 11 ? (Math.abs(y - (9 - Math.round(x * .45 + Math.sin(x) * 1.2))) < 1 ? [90, 240, 120] : [20, 40, 36]) : y === 13 && x > 3 && x < 12 ? [250, 206, 74] : null);
+    }
     D.checkpoint = this.make((x, y) => { const e = x === 0 || y === 0 || x === 15 || y === 15, f = x >= 5 && x <= 6 && y >= 3 && y <= 12 || x >= 7 && x <= 11 && y >= 3 && y <= 6; return e ? [30, 120, 110] : f ? [250, 250, 235] : [60, 215 + (x + y) % 3 * 10, 190]; });
+    D.locked_door = this.make((x, y) => { const hole = (x === 7 || x === 8) && y >= 6 && y <= 7 || x >= 6 && x <= 9 && y === 8 || (x === 7 || x === 8) && y >= 9 && y <= 11; if (hole) return [20, 18, 24]; const rim = x === 0 || y === 0 || x === 15 || y === 15, rivet = (x === 2 || x === 13) && (y === 2 || y === 13); return rivet ? [230, 200, 90] : tone(rim ? [110, 108, 120] : [170, 168, 180], 1 - (y % 5 === 0) * .12); });
     D.finish = this.make((x, y) => x === 0 || y === 0 || x === 15 || y === 15 ? [240, 190, 60] : (x >> 2 ^ y >> 2) & 1 ? [30, 28, 40] : [245, 245, 250]);
     D.signal_block = this.make((x, y) => tone([200, 30, 30], x % 5 === 0 || y % 5 === 0 ? .7 : (H(x, y, 26) > .85 ? 1.25 : 1)));
     D.signal_torch = this.make((x, y) => y < 3 ? [255, 90, 70] : y < 5 ? [210, 30, 30] : y % 4 ? [130, 88, 52] : [104, 68, 40]);
@@ -181,11 +216,11 @@ const Tex = {
     D.wood_sword = tool([[[2, 13], [3, 12], [4, 11]], [104, 66, 38]], [line(9, i => [6 + i, 9 - i]), hi], [line(8, i => [6 + i, 10 - i]), lo], [line(8, i => [5 + i, 9 - i]), [234, 194, 136]], [[[3, 8], [4, 9], [5, 10], [6, 11], [7, 12]], [120, 76, 44]]);
     D.wood_hoe = tool(...shaft(11), [[...rect(6, 2, 7, 1)], hi], [[...rect(5, 3, 7, 1), [5, 4], [6, 4]], lo]);
     // The same four tools in better materials: only the head changes colour
-    for (const [n, a, b] of [['stone', [176, 176, 186], [122, 122, 134]], ['iron', [236, 239, 246], [168, 176, 194]], ['diamond', [140, 242, 236], [52, 170, 188]]]) for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'])
+    for (const [n, a, b] of [['stone', [176, 176, 186], [122, 122, 134]], ['iron', [236, 239, 246], [168, 176, 194]], ['diamond', [140, 242, 236], [52, 170, 188]], ['bronze', [226, 164, 92], [150, 98, 48]], ['steel', [206, 214, 226], [116, 126, 144]]]) for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'])
       D[n + '_' + t] = this.make((x, y) => { const c = this.px('wood_' + t, x, y), is = k => c[3] && c[0] === k[0] && c[1] === k[1] && c[2] === k[2]; return !c[3] ? null : is(hi) ? a : is(lo) ? b : c; });
     const art = (ox, oy, rows, pal) => outline(this.make((x, y) => pal[rows[y - oy]?.[x - ox]] || null));
     D.coal = art(4, 4, ['..kkkk..', '.kkgkkk.', 'kkggkkkk', 'kkkkkkgk', 'kkkkkggk', '.kkkkkk.', '..kkkk..'], { k: [58, 56, 70], g: [112, 110, 130] });
-    for (const [n, c] of [['iron', [218, 222, 232]], ['gold', [250, 206, 74]]]) D[n + '_ingot'] = art(2, 5, ['....aaaaaaa', '...abbbbbbc', '..aaaaaaacc', '..bbbbbbbcc', '.bbbbbbbbc.', '.ddddddddd.'], { a: tone(c, 1.3), b: c, c: tone(c, .72), d: tone(c, .6) });
+    for (const [n, c] of [['iron', [218, 222, 232]], ['gold', [250, 206, 74]], ['copper', [226, 128, 78]], ['tin', [198, 204, 214]], ['aluminium', [206, 222, 242]], ['bronze', [206, 146, 72]], ['steel', [146, 156, 174]]]) D[n + '_ingot'] = art(2, 5, ['....aaaaaaa', '...abbbbbbc', '..aaaaaaacc', '..bbbbbbbcc', '.bbbbbbbbc.', '.ddddddddd.'], { a: tone(c, 1.3), b: c, c: tone(c, .72), d: tone(c, .6) });
     D.diamond = art(4, 4, ['..aaaa..', '.awbbba.', 'awwbbbbc', 'cbbbbbcc', '.cbbbcc.', '..cbcc..', '...cc...'], { w: [240, 255, 255], a: [176, 248, 244], b: [104, 226, 224], c: [48, 160, 180] });
     D.wheat_seeds = art(4, 5, ['a..b..a.', 'b.a...b.', '...b.a..', '.a...b.a', '.b.a...b', '...b....'], { a: [168, 206, 88], b: [112, 146, 50] });
     D.wheat = art(3, 2, ['......yo.y', '.....yoyyo', '....yoyoy.', '...yoyoyo.', '...sogoy..', '..sgsoy...', '.gsgs.....', 'gsgs......', 'sg.g......', 'g.........'], { y: [250, 214, 110], o: [212, 160, 58], s: [186, 160, 74], g: [140, 124, 54] });
@@ -201,6 +236,22 @@ const Tex = {
     D.shears = art(2, 2, ['.a........a', '.aa......aa', '..aa....aa.', '...ab..ba..', '....abba...', '.....kb....', '....r..r...', '..rrr..rrr.', '.r..r..r..r', '.r..r..r..r', '..rr....rr.'], { a: [234, 238, 246], b: [164, 172, 190], k: [80, 84, 100], r: [206, 66, 74] });
     D.fishing_rod = tool(...shaft(11, 1, 13), [[[12, 3], [13, 3], [13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9]], [226, 228, 238]], [[[13, 10], [12, 11], [13, 11]], [226, 72, 72]], [[[13, 12]], [250, 250, 250]]);
     D.boat = art(1, 5, ['a............a', 'aa..........ac', 'bbaaaaaaaaaabc', '.bbbbbbbbbbbc.', '.cbbcbbbcbbcc.', '..cccccccccc..'], { a: [222, 172, 106], b: [178, 126, 70], c: [122, 80, 44] });
+    for (const [n, c] of [['copper', [226, 128, 78]], ['tin', [198, 204, 214]], ['iron', [206, 196, 186]], ['gold', [250, 206, 74]], ['aluminium', [206, 222, 242]]]) D[n + '_dust'] = art(3, 6, ['....aa....', '...abba...', '..abbbba..', '.abbbbbba.', 'abbbbbbbbc', '.cccccccc.'], { a: tone(c, 1.2), b: c, c: tone(c, .7) });
+    D.lithium = art(4, 4, ['..aaaa..', '.awbbba.', 'awwbbbbc', 'cbbbbbcc', '.cbbbcc.', '..cbcc..', '...cc...'], { w: [255, 236, 250], a: [252, 170, 232], b: [240, 110, 208], c: [170, 60, 150] });
+    D.copper_wire = art(4, 4, ['..aaaa..', '.a....a.', 'a..bb..a', 'a.b..b.a', 'a.b..b.a', 'a..bb..a', '.a....a.', '..aaaa..'], { a: [226, 128, 78], b: [170, 90, 50] });
+    D.circuit = art(3, 4, ['gggggggggg', 'gyggyggyyg', 'gyyyygggyg', 'ggggyggggg', 'gbbgyyyygg', 'gbbggggygg', 'ggggyyyygg', 'gggggggggg'], { g: [40, 130, 70], y: [230, 170, 70], b: [30, 30, 36] });
+    D.motor = art(4, 4, ['..cccc..', '.cbbbbc.', 'cbbaabbc', 'cbaddabc', 'cbaddabc', 'cbbaabbc', '.cbbbbc.', '..cccc..'], { a: [226, 128, 78], b: [120, 128, 146], c: [70, 76, 90], d: [200, 206, 216] });
+    for (const [n, c] of [['copper', [226, 128, 78]], ['steel', [160, 170, 188]], ['aluminium', [210, 224, 240]]]) D[n + '_plate'] = art(3, 3, ['aaaaaaaaab', 'accccccccb', 'acbbbbbbcb', 'acbbbbbbcb', 'acbbbbbbcb', 'acbbbbbbcb', 'accccccccb', 'abbbbbbbbb'].map(r => r.slice(0, 10)), { a: tone(c, 1.25), b: tone(c, .7), c });
+    D.flour = art(3, 3, ['...aa.....', '..abba....', '.abbbba...', 'accccccd..', 'acbbbbcd..', 'acbbbbcd..', 'acbbbbcd..', '.dddddd...'], { a: [250, 250, 244], b: [236, 232, 218], c: [214, 190, 140], d: [160, 130, 90] });
+    D.processor = art(3, 3, ['.a.a.a.a..', 'bbbbbbbbb.', 'bcccccccb.', 'bcdddddcb.', 'bcdeeedcb.', 'bcdddddcb.', 'bcccccccb.', 'bbbbbbbbb.', '.a.a.a.a..'], { a: [230, 190, 90], b: [40, 44, 52], c: [70, 76, 90], d: [110, 120, 140], e: [120, 220, 250] });
+    D.speed_module = art(3, 3, ['aaaaaaaaa.', 'abbbbbbba.', 'ab.c.c.ba.', 'ab..c.cba.', 'ab.c.c.ba.', 'abbbbbbba.', 'aaaaaaaaa.', '.d.d.d.d..'], { a: [60, 64, 80], b: [90, 200, 110], c: [250, 240, 120], d: [230, 190, 90] });
+    D.paper = art(3, 2, ['aaaaaaaa..', 'abbbbbba..', 'abccccba..', 'abbbbbba..', 'abccccba..', 'abbbbbba..', 'abcccbba..', 'abbbbbba..', 'abbbbbba..', 'aaaaaaaa..'], { a: [200, 196, 180], b: [250, 248, 238], c: [170, 170, 180] });
+    const cover = (c, d, mark) => art(3, 2, ['.aaaaaaaa.', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', 'abbbbbbbcw', '.aaaaaaaaw'].map((r, y) => mark[y] ? [...r].map((ch, x) => mark[y][x] === '#' ? 'm' : ch).join('') : r), { a: tone(c, .6), b: c, c: tone(c, .8), w: [246, 240, 222], m: d });
+    D.book = cover([150, 86, 50], [230, 200, 120], [, , '..####', , '..###', , '..####']);
+    D.guide_tech = cover([60, 100, 170], [230, 234, 240], [, '...##', '..#..#', '.#.##.#', '..#..#', '...##']);
+    D.guide_econ = cover([50, 130, 80], [250, 210, 80], [, '...###', '..#.#.#', '..###', '....#.#', '..###', '....#']);
+    D.drill = art(3, 3, ['.......aa.', '......abba', '.....abbba', '..cccbbba.', '.cdddcba..', 'cdddddc...', 'cdddddc...', '.cdddc....', '..ccc.....'], { a: [230, 234, 240], b: [150, 156, 170], c: [150, 110, 20], d: [246, 200, 60] });
+    D.key = art(3, 3, ['.aaa......', 'a...a.....', 'a...a.....', 'a...a.....', '.aaab.....', '.....b....', '......b...', '.....b.b..', '......b.b.', '.......b..'], { a: [245, 205, 80], b: [205, 150, 45] });
     D.flint = art(4, 3, ['...aa...', '..abba..', '.abbbba.', 'abbcbbba', 'abcbbbbc', '.bbbbbc.', '..cbcc..', '...cc...'], { a: [150, 150, 164], b: [70, 68, 82], c: [40, 38, 50] });
     D.flint_and_steel = art(2, 2, ['..sss......', '.s...s.....', 's.....s....', 's.....s....', 's.....s....', '.s...saa...', '..sssabba..', '.....abbba.', '.....bbcbb.', '......bcc..'], { s: [214, 218, 230], a: [150, 150, 164], b: [70, 68, 82], c: [40, 38, 50] });
     D.red_dust = art(3, 4, ['..a...a...', '.aba.aba..', '..a..bab..', '...a.aba.a', '..aba.a.ab', '...a...aba', '.a.....a..'], { a: [200, 30, 30], b: [255, 90, 80] });

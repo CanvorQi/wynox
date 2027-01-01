@@ -10,7 +10,7 @@ const newPlayer = (x, y, z) => ({ x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz
 
 const newDrop = (k, n, x, y, z) => ({ k, n, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, age: 0, wait: 14 });
 const newBoat = (x, y, z, yaw) => ({ x, y, z, px: x, py: y, pz: z, yaw, v: 0, vy: 0, wet: false });
-const newBox = t => ({ t, s: Array(t === 'chest' ? 24 : 3).fill(null), burn: 0, max: 0, cook: 0 });
+const newBox = (t, b) => ({ t, s: Array(t === 'chest' ? 24 : b?.machine === 'assembler' ? 11 : 3).fill(null), burn: 0, max: 0, cook: 0, ...(b?.machine ? { m: b.machine, e: 0 } : {}), ...(b?.key === 'sell_box' ? { sell: true } : {}) });
 
 const Game = {
   keys: new Set(), move: [0, 0], cam: 0, debug: false, clock: 0, acc: 0, last: 0, fps: 60, down: { hit: false, use: false }, touchy: false, models: {}, view: { eye: [0, 40, 0] },
@@ -19,8 +19,8 @@ const Game = {
   session(meta, edits) {
     if (G.w) for (const c of G.w.chunks.values()) GL.free(c.mesh);
     for (const s of G.signs?.values() || []) if (s.mesh) GL.free(s.mesh);
-    const w = new World(meta.seed, meta.type, meta.type === 'game' ? meta.game : meta.biome); if (edits) w.edits = edits;
-    G = { meta, w, p: null, hot: Array(8).fill(null), pack: Array(16).fill(null), slot: 0, time: 60, signs: new Map(), ach: new Set(), placed: 0, boxes: new Map(), drops: [], boats: [], bob: null, sky: { on: false, t: 9000 }, rain: 0, falling: [], buttons: [], plate: null, undo: [], urgent: new Set(), bits: [], pend: new Map(), live: false };
+    const w = new World(meta.seed, meta.type, meta.type === 'game' ? meta.game : meta.biome); w.mods = meta.mods || []; if (edits) w.edits = edits;
+    G = { meta, w, p: null, hot: Array(8).fill(null), pack: Array(16).fill(null), slot: 0, time: 60, signs: new Map(), ach: new Set(), placed: 0, boxes: new Map(), drops: [], boats: [], bob: null, sky: { on: false, t: 9000 }, rain: 0, falling: [], buttons: [], plate: null, undo: [], urgent: new Set(), bits: [], pend: new Map(), live: false, money: 0, econ: Econ.load(), power: new Map() };
     w.onDirty = (x, y, z) => this.dirty(x, y, z);
     return w;
   },
@@ -33,8 +33,8 @@ const Game = {
   },
   edit(list) { G.now = true; G.w.set(list); G.now = false; }, // player edits show up on the very next frame
 
-  async create(name, seed, mode, type, biome) {
-    const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, seed, mode, type, played: Date.now() }; if (type === 'biome') m.biome = biome;
+  async create(name, seed, mode, type, biome, mods = []) {
+    const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, seed, mode, type, mods, played: Date.now() }; if (type === 'biome') m.biome = biome;
     if (mode === 'creative') m.hot = ['stone', 'grass', 'dirt', 'cobblestone', 'wood', 'log', 'glass', 'red_wool'].map(k => ({ k }));
     this.enter(m, new Map());
   },
@@ -43,16 +43,18 @@ const Game = {
     try { edits ||= await Store.edits(m.id); } catch { UI.toast(T('save_failed'), 'bad'); this.entering = false; return UI.show('worlds'); }
     const w = this.session(m, edits), fix = l => cleanStacks(l, l.length);
     if (m.player) { G.p = Object.assign(newPlayer(...m.player.at), m.player.v); G.time = m.time; G.slot = m.slot; G.placed = m.placed; m.ach.forEach(a => G.ach.add(a)); for (const [k, t] of m.signs) G.signs.set(k, { t }); G.spawn = m.spawn;
-      for (const [k, b] of m.boxes || []) G.boxes.set(k, { ...b, s: fix(b.s) }); G.drops = (m.drops || []).filter(d => ITEM[d[0]]).map(([k, n, x, y, z]) => newDrop(k, n, x, y, z)); G.boats = (m.boats || []).map(b => newBoat(...b));
-      w.gone = new Set(m.gone || []); for (const [t, x, y, z, baby, job] of m.mobs || []) w.keep(Object.assign(newMob(t, x, y, z, Math.random() * 360), { kept: true, baby, job })); if (m.rain) { G.sky = { on: m.rain[0], t: m.rain[1] }; G.rain = m.rain[0] ? 1 : 0; } }
-    else { G.spawn = w.findSpawn(); G.p = newPlayer(...G.spawn); }
+      for (const [k, b] of m.boxes || []) G.boxes.set(k, { ...b, s: cleanStacks(b.s, b.s?.length || 3) }); G.drops = (m.drops || []).filter(d => ITEM[d[0]]).map(([k, n, x, y, z, data]) => Object.assign(newDrop(k, n, x, y, z), data ? { data } : {})); G.boats = (m.boats || []).map(b => newBoat(...b));
+      w.gone = new Set(m.gone || []); for (const [t, x, y, z, baby, job] of m.mobs || []) w.keep(Object.assign(newMob(t, x, y, z, Math.random() * 360), { kept: true, baby, job })); if (m.rain) { G.sky = { on: m.rain[0], t: m.rain[1] }; G.rain = m.rain[0] ? 1 : 0; }
+      G.money = +m.money || 0; G.econ = Econ.load(m.econ); G.power = new Map((m.power || []).map(([k, e]) => [k, { e: +e || 0 }])); }
+    else { G.spawn = w.findSpawn(); G.p = newPlayer(...G.spawn); G.guides = true; }
     if (m.hot) G.hot = Object.assign(G.hot, fix(m.hot)); if (m.pack) G.pack = Object.assign(G.pack, fix(m.pack));
-    G.p.peak = G.p.y; G.loading = true; G.live = true; this.cam = 0; this.saveT = this.clock; this.entering = false; $('#log').textContent = ''; UI.log(T('chat_welcome')); document.body.classList.add('playing');
+    if (G.guides) for (const id of m.mods || []) if (ITEM['guide_' + id]) Inv.add('guide_' + id, 1, [G.pack]); // a new modded world starts with each mod's guide
+    G.p.peak = G.p.y; G.loading = true; G.live = true; this.cam = 0; this.saveT = this.clock; this.entering = false; $('#log').textContent = ''; UI.log(T('chat_welcome')); document.body.classList.add('playing'); Econ.hud();
   },
   async save() {
     if (!G.live || G.loading || G.game) return true; const p = G.p, keys = [...G.w.unsaved], w = G.w; w.unsaved.clear();
     Object.assign(G.meta, { played: Date.now(), time: G.time, slot: G.slot, placed: G.placed, ach: [...G.ach], spawn: G.spawn, hot: G.hot, pack: G.pack, signs: [...G.signs].map(([k, s]) => [k, s.t]),
-      boxes: [...G.boxes], drops: G.drops.map(d => [d.k, d.n, d.x, d.y, d.z]), boats: G.boats.map(b => [b.x, b.y, b.z, b.yaw]), gone: [...w.gone], rain: [G.sky.on, G.sky.t],
+      boxes: [...G.boxes], drops: G.drops.map(d => [d.k, d.n, d.x, d.y, d.z, ...(d.data ? [d.data] : [])]), boats: G.boats.map(b => [b.x, b.y, b.z, b.yaw]), gone: [...w.gone], rain: [G.sky.on, G.sky.t], money: G.money, econ: G.econ, power: [...G.power].map(([k, s]) => [k, Math.round(s.e)]),
       mobs: [...w.mobs.filter(m => m.kept), ...[...w.herd.values()].flat()].map(m => [m.type, m.x, m.y, m.z, m.baby || 0, m.job | 0]),
       player: { at: [p.x, p.y, p.z], v: { yaw: p.yaw, pitch: p.pitch, hp: p.hp, food: p.food, air: p.air, fly: p.fly } } });
     try { await Store.save(G.meta, w.edits, keys); return true; } catch { keys.forEach(k => w.unsaved.add(k)); UI.toast(T('save_failed'), 'bad'); return false; }
@@ -93,7 +95,7 @@ const Game = {
     if (G.bits.length > 400) G.bits.splice(0, G.bits.length - 400);
   },
   breakBlock(h) {
-    const { x, y, z, c } = h, b = blk(c), w = G.w; if (b.id === ID.bedrock) return;
+    const { x, y, z, c } = h, b = blk(c), w = G.w; if (b.id === ID.bedrock) return; Tech.used();
     const out = [[x, y, z, b.waterlogged ? ID.water : 0]];
     if (b.id === ID.door_bottom && w.block(x, y + 1, z).id === ID.door_top) out.push([x, y + 1, z, 0]);
     if (b.id === ID.door_top && w.block(x, y - 1, z).id === ID.door_bottom) out.push([x, y - 1, z, 0]);
@@ -114,13 +116,13 @@ const Game = {
     }
     this.achieve('first_break'); if (b.id === ID.diamond_ore && this.able(b)) this.achieve('diamond_miner');
   },
-  able(b) { const i = this.item(); return !b.level || (i?.tool === b.tool && i.tier >= b.level); },
-  hardness(b) { const i = this.item(); return b.hard * (i?.tool && i.tool === b.tool ? [1, .5, .36, .26, .17][i.tier] : 1) * (this.able(b) ? 1 : 2); },
+  able(b) { const i = this.item(); if (i?.tool === 'drill') return !!Tech.drill() && b.hard < Infinity; return !b.level || (i?.tool === b.tool && i.tier >= b.level); },
+  hardness(b) { const i = this.item(); if (i?.tool === 'drill' && Tech.drill()) return b.hard * .08; return b.hard * (i?.tool && i.tool === b.tool ? [1, .5, .36, .26, .17][i.tier] : 1) * (this.able(b) ? 1 : 2); },
   warn(k) { if (this.clock < (this.warned || 0)) return; this.warned = this.clock + 4; UI.toast(T(k)); Sfx.play('no'); },
   facing() { return [2, 3, 0, 1][Math.round(G.p.yaw / (Math.PI / 2)) & 3]; },
   poseOf(b, h) { // meta for a freshly placed block
     const wall = h.n[1] ? -1 : SIDES.findIndex(s => s[0] === -h.n[0] && s[2] === -h.n[2]), f = this.facing();
-    if (b.shape === 'stair' || b.shape === 'lever' || b.shape === 'chair' || b.shape === 'door' || b.shape === 'repeater') return f;
+    if (b.shape === 'stair' || b.shape === 'lever' || b.shape === 'chair' || b.shape === 'door' || b.shape === 'repeater' || b.shape === 'belt' || b.shape === 'arm') return f;
     if (b.shape === 'piston') { const d = this.dir(), k = [0, 1, 2].reduce((a, i) => Math.abs(d[i]) > Math.abs(d[a]) ? i : a, 0); return k * 2 + (d[k] > 0 ? 1 : 0); } // faces the player
     if (b.shape === 'torch') return wall >= 0 ? wall : 4;
     if (b.box) return (f + 2) & 3;
@@ -134,7 +136,8 @@ const Game = {
     if (b.shape === 'trapdoor') this.edit([[x, y, z, mk(b.id, m ^ 4)]]);
     else if (b.shape === 'lever') { this.edit([[x, y, z, mk(b.id, m ^ 4)]]); this.signals([[x, y, z]]); }
     else if (b.shape === 'button') { if (!(m & 4)) { this.edit([[x, y, z, mk(b.id, m | 4)]]); this.signals([[x, y, z]]); G.buttons.push([this.clock + 1, x, y, z]); } }
-    else if (b.box) { this.free(); UI.openInventory(this.boxAt(x, y, z, c), b.box); }
+    else if (b.id === ID.market) { if (G.meta.mode === 'survival' && hasMod('econ')) { this.free(); UI.openMarket(); } }
+    else if (b.box) { this.free(); UI.openInventory(this.boxAt(x, y, z, c), b.machine ? b.key : b.box); }
     else if (b.shape === 'sign') this.openSign(x, y, z);
     else if (b.shape === 'repeater') this.edit([[x, y, z, mk(b.id, (m & 3) | ((m >> 2) + 1 & 3) << 2)]]);
     else if (b.id === ID.note_block) { const n = ((m & 31) + 1) % 25; this.edit([[x, y, z, mk(b.id, n | (m & 32))]]); Sfx.note(n); }
@@ -151,14 +154,16 @@ const Game = {
     const m = this.poseOf(b, swap ? { n: [0, 1, 0] } : h), cells = b.shape === 'door' ? [[x, y, z, mk(ID.door_bottom, m)], [x, y + 1, z, mk(ID.door_top, m)]] : [[x, y, z, mk(b.id, m)]];
     if (b.shape === 'door' && !blk(Math.max(0, w.get(x, y + 1, z))).walk) return;
     if (!b.walk && w.hits(p.x, p.y, p.z, 0.3, 1.6, cells)) return;
-    this.edit(cells); if (b.box) G.boxes.set(pkey(x, y, z), newBox(b.box)); p.swing = 1; Sfx.hit(b.snd, 'place'); G.placed++; Inv.useOne(); this.achieve('first_place'); if (G.placed >= 100) this.achieve('builder_100');
+    this.edit(cells); if (b.box) G.boxes.set(pkey(x, y, z), newBox(b.box, b)); p.swing = 1; Sfx.hit(b.snd, 'place'); G.placed++; Inv.useOne(); this.achieve('first_place'); if (G.placed >= 100) this.achieve('builder_100');
     this.changed(cells.map(c => c.slice(0, 3))); if (b.shape === 'sign') this.openSign(x, y, z);
   },
   use(first) { // place / interact
     const h = this.aim(), it = this.item(); G.p.swing = 1;
     if (it?.key === 'selection_wand' && G.meta.mode === 'creative') { if (h && first) { G.sel1 = [h.x, h.y, h.z]; UI.toast(`${T('pos1_set')}: ${G.sel1.join(' ')}`); } return; }
     if (first && it?.key === 'fishing_rod') return this.cast();
+    if (first && (it?.book || it?.guide) && !(h && blk(h.c).box && !G.p.sneak)) { this.free(); return UI.openBook(G.hot[G.slot]); }
     if (first && this.useOn(this.aimEntity(h), it)) return;
+    if (first && h && G.game && Mini.use(h, it)) return;
     if (first && h && !(G.p.sneak && it?.block != null) && this.interact(h)) return; // sneaking places against chests, doors and levers
     if (first && it && this.useTool(it, h)) return;
     if (first && it?.food && (!h || !it.block)) return this.eat();
@@ -237,6 +242,7 @@ const Game = {
     if (b.shape === 'lever' || b.shape === 'button') return !!(m & 4);
     if (b.shape === 'plate') return !!(m & 1);
     if (b.id === ID.signal_block) return true;
+    if (b.id === ID.counter) return !!(m & 1);
     if (b.id === ID.signal_torch) return !same(torchBase(q, m));
     if (b.id === ID.repeater_on) return same([q[0] + SIDES[m & 3][0], q[1], q[2] + SIDES[m & 3][2]]);
     return false;
@@ -291,7 +297,8 @@ const Game = {
     if (!k) return; const a = Math.random() * 6.28, d = newDrop(k, n, x + .5, y + .35, z + .5); Object.assign(d, { vx: Math.cos(a) * .03, vz: Math.sin(a) * .03, vy: .09, wait: 14 }); G.drops.push(d); if (G.drops.length > 256) G.drops.shift();
   },
   throwItem(k, n) { const p = G.p, v = this.dir(), d = newDrop(k, n, p.x + v[0] * .4, p.y + EYE - .3, p.z + v[2] * .4); Object.assign(d, { vx: v[0] * .14, vy: v[1] * .14 + .05, vz: v[2] * .14, wait: 70 }); G.drops.push(d); },
-  toss(all) { const s = G.hot[G.slot]; if (!s) return; const n = all && s.n ? s.n : 1; this.throwItem(s.k, n); G.p.swing = 1; if (G.meta.mode === 'survival' && n === 1) Inv.useOne(); else G.hot[G.slot] = null; Sfx.play('pop'); },
+  pickBook(d) { const bag = [G.hot, G.pack].find(b => b.includes(null)); if (!bag) return d.n; bag[bag.indexOf(null)] = { k: d.k, n: 1, ...d.data }; return 0; }, // a written book keeps its pages
+  toss(all) { const s = G.hot[G.slot]; if (!s) return; const n = all && s.n ? s.n : 1; this.throwItem(s.k, n); const b = bookOf(s); if (Object.keys(b).length) G.drops[G.drops.length - 1].data = b; G.p.swing = 1; if (G.meta.mode === 'survival' && n === 1) Inv.useOne(); else G.hot[G.slot] = null; Sfx.play('pop'); },
   hand(k) { if (G.meta.mode === 'survival' && Inv.add(k, 1)) this.throwItem(k, 1); }, // into the bag, or at the feet when it is full
   stepDrops() {
     const w = G.w, p = G.p, L = G.drops;
@@ -299,7 +306,7 @@ const Game = {
       d.px = d.x; d.py = d.y; d.pz = d.z; const c = w.get(Math.floor(d.x), Math.floor(d.y + .1), Math.floor(d.z)); if (c < 0) return true; d.age++;
       const tx = p.x - d.x, ty = p.y + .7 - d.y, tz = p.z - d.z, far = Math.hypot(tx, ty, tz);
       if ((d.home || d.age > d.wait) && far < (d.home ? 40 : 2.2) && Inv.room(d.k)) {
-        if (far < .75) { const left = Inv.add(d.k, d.n); if (left < d.n) { Sfx.play('pop'); if (d.k === 'iron_ingot') this.achieve('iron_age'); } d.n = left; return left > 0; }
+        if (far < .75) { const left = d.data ? this.pickBook(d) : Inv.add(d.k, d.n); if (left < d.n) { Sfx.play('pop'); if (d.k === 'iron_ingot') this.achieve('iron_age'); } d.n = left; return left > 0; }
         const s = (d.home ? .2 : .1) / far; d.x += tx * s; d.y += ty * s; d.z += tz * s; return true;
       }
       const hit = (x, y, z) => w.hits(x, y, z, .12, .24); if (hit(d.x, d.y, d.z)) { d.y += .06; return true; }
@@ -315,7 +322,7 @@ const Game = {
   // ---------- Chests and furnaces ----------
   boxAt(x, y, z, c) { // a chest without contents is one the world was generated with
     const k = pkey(x, y, z), t = blk(c).box; let b = G.boxes.get(k); if (b && b.t === t) return b;
-    G.boxes.set(k, b = newBox(t)); if (t !== 'chest') return b;
+    G.boxes.set(k, b = newBox(t, blk(c))); if (t !== 'chest') return b;
     const loot = LOOT[meta(c) >> 2] || [], r = rng(G.w.seed ^ Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791));
     for (const [i, lo, hi, chance] of loot) if (r() < chance) { let s = r() * 24 | 0; while (b.s[s]) s = (s + 1) % 24; b.s[s] = { k: i, n: lo + (r() * (hi - lo + 1) | 0) }; } if (loot.length) this.achieve('treasure'); return b;
   },
@@ -338,6 +345,7 @@ const Game = {
   hearts(m, c = [240, 70, 120]) { for (let i = 0; i < 7; i++) G.bits.push({ x: m.x + Math.random() - .5, y: m.y + .7 + Math.random() * .5, z: m.z + Math.random() - .5, vx: 0, vy: .012, vz: 0, c, l: 40 + Math.random() * 20, s: .08, up: -.0001 }); },
   useOn(e, it) {
     if (!e) return false; const p = G.p, done = () => { p.swing = 1; return true; };
+    if (G.game && G.w.mobs.includes(e)) { Mini.talk(e); return done(); }
     if (G.boats.includes(e)) { if (p.boat) return false; p.boat = e; this.achieve('sailor'); return done(); }
     if (e.type === 'villager' && !e.dying) { this.trade(e, it); return done(); }
     if (it && FEED[e.type] === it.key && !(e.baby > 0) && !(e.rest > 0) && !(e.love > 0)) { G.w.tend(e); e.love = 1800; Inv.useOne(); this.hearts(e); Sfx.play('eat'); return done(); }
@@ -468,7 +476,7 @@ const Game = {
   // ---------- Combat ----------
   strike(m) { // the player hits an animal or a monster
     const it = this.item(), p = G.p; if (m.dying || this.clock < (this.hitAt || 0)) return; this.hitAt = this.clock + 6; p.swing = 1;
-    this.hurtMob(m, m.bot ? 0 : G.meta.mode === 'creative' ? 99 : it?.dmg ?? (it?.tool === 'axe' ? it.tier + 1 : it?.tool ? 2 : 1), p.x, p.z, .22);
+    this.hurtMob(m, m.bot || m.npc ? 0 : G.meta.mode === 'creative' ? 99 : it?.dmg ?? (it?.tool === 'axe' ? it.tier + 1 : it?.tool ? 2 : 1), p.x, p.z, .22);
   },
   hurtMob(m, dmg, fx, fz, push) { // red flash, knockback, blood bits; animals run, bees get angry
     if (m.dying) return; const d = Math.hypot(m.x - fx, m.z - fz) || 1;
@@ -492,7 +500,7 @@ const Game = {
   },
   hunt(m) { // monsters (and angry bees) chase the player in survival
     const p = G.p, dx = p.x - m.x, dz = p.z - m.z, dy = p.y - m.y, far = Math.hypot(dx, dz);
-    if (G.meta.mode !== 'survival' || Settings.v.peaceful || far > 24 || Math.abs(dy) > 8) { m.chase = false; m.fuse = 0; return false; }
+    if (G.meta.mode !== 'survival' || (Settings.v.peaceful && !G.game) || far > 24 || Math.abs(dy) > 8) { m.chase = false; m.fuse = 0; return false; }
     if (!m.chase && m.type === 'shade') Sfx.play('growl');
     m.chase = true; m.yaw = Math.atan2(dx, -dz) / RAD; m.pause = 0;
     if (m.type === 'ember') { // swells up next to the player, then explodes
@@ -570,7 +578,7 @@ const Game = {
   },
 
   // ---------- Player ----------
-  hurt(n) { const p = G.p; if (G.meta.mode !== 'survival' || n <= 0) return; if (G.game) { if (G.game.kind === 'parkour' || G.game.kind === 'dropper') Mini.fail(); return; } p.hp -= n; this.wash = 0.45; Sfx.play('hurt'); if (p.hp <= 0) this.respawn(); },
+  hurt(n) { const p = G.p; if (G.meta.mode !== 'survival' || n <= 0) return; if (G.game && G.game.kind !== 'defense') { if (G.game.kind === 'parkour' || G.game.kind === 'dropper') Mini.fail(); return; } if (G.game?.done) return; p.hp -= n; this.wash = 0.45; Sfx.play('hurt'); if (p.hp <= 0) { if (G.game) { p.hp = 0; Mini.end(false); } else this.respawn(); } },
   respawn() { const [x, y, z] = G.spawn; Object.assign(G.p, newPlayer(x, y, z), { yaw: G.p.yaw }); this.unstick(); UI.toast(T('you_died'), 'bad'); Sfx.play('dead'); },
   unstick() { const p = G.p; for (let i = 0; i < CH && G.w.chunk(p.x >> 4, p.z >> 4) && G.w.hits(p.x, p.y, p.z); i++) p.y = Math.floor(p.y) + 1; p.py = p.peak = p.y; },
   stepPlayer() {
@@ -638,7 +646,7 @@ const Game = {
   },
   tick() {
     const p = G.p; this.clock += STEP; this.n = (this.n || 0) + 1;
-    if (G.title) { G.time = 62 + Math.sin(this.clock * 0.03) * 30; } else { G.time = (G.time + 0.4 * STEP) % 360; this.stepBoats(); this.stepPlayer(); this.breakStep(); this.machines(); this.stepDrops(); this.stepBob(); this.stepBoxes(); this.nature(); this.stepFire(); Mini.tick(); }
+    if (G.title) { G.time = 62 + Math.sin(this.clock * 0.03) * 30; } else { G.time = (G.time + 0.4 * STEP) % 360; this.stepBoats(); this.stepPlayer(); this.breakStep(); this.machines(); this.stepDrops(); this.stepBob(); this.stepBoxes(); this.nature(); this.stepFire(); Mini.tick(); Tech.tick(); }
     if (p.swing > 0) p.swing = Math.max(0, p.swing - 0.07);
     if (this.repeat && !this.busy() && this.clock > this.repeat) { this.repeat = this.clock + 0.22; if (this.down.use) this.use(false); else if (this.down.hit) this.hit(false); }
     this.fall(); for (const m of G.w.mobs) if (Math.hypot(m.x - p.x, m.z - p.z) < Settings.v.dist * 16) stepMob(G.w, m);
@@ -817,7 +825,7 @@ const Game = {
 const Commands = {
   say(t) { if (!t.startsWith('/')) return UI.log(`${SKINS[Settings.v.skin].name}: ${t}`); UI.log('> ' + t); const [c, ...a] = t.slice(1).split(/\s+/), f = this.list[this.alias[c.toLowerCase()] || c.toLowerCase()]; const r = Object.hasOwn(this.list, this.alias[c.toLowerCase()] || c.toLowerCase()) ? f.apply(this, a) : `Unknown command: /${c} (/help)`; if (r) UI.log(...[].concat(r)); },
   alias: { gm: 'gamemode', where: 'pos' },
-  find(t) { t = (t || '').toLowerCase(); const slug = i => i.name.toLowerCase().replace(/ /g, '_'); const hit = ITEMS.find(i => slug(i) === t || i.key === t || i.code === t || i.code === t + ':0'); if (hit) return hit; const l = ITEMS.filter(i => slug(i).startsWith(t)); return t && l.length === 1 ? l[0] : null; },
+  find(t) { t = (t || '').toLowerCase(); const slug = i => i.name.toLowerCase().replace(/ /g, '_'); const hit = ITEMS.filter(modOn).find(i => slug(i) === t || i.key === t || i.code === t || i.code === t + ':0'); if (hit) return hit; const l = ITEMS.filter(i => modOn(i) && slug(i).startsWith(t)); return t && l.length === 1 ? l[0] : null; },
   mode(m) { G.meta.mode = m; G.breaking = null; if (m === 'survival') { G.p.fly = false; G.p.peak = G.p.y; for (const b of [G.hot, G.pack]) for (const s of b) if (s && !s.n) s.n = 1; } return 'Game mode: ' + m; },
   feet: () => [Math.floor(G.p.x), Math.floor(G.p.y + 0.05), Math.floor(G.p.z)],
   tp(x, y, z) { Object.assign(G.p, { x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, peak: y, boat: null }); },

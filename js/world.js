@@ -213,7 +213,7 @@ class World {
     this.edits = new Map(); // chunk key -> Map(cell index -> cell): everything that differs from generation
     this.unsaved = new Set(); this.flow = new Set(); this.mobs = []; this.onDirty = () => { };
     this.crops = new Set(); // growing plants in loaded chunks
-    this.fires = new Map(); this.fuse = new Map(); // burning cells -> age, lit TNT -> ticks left
+    this.mods = []; this.tech = new Set(); this.fires = new Map(); this.fuse = new Map(); // burning cells -> age, lit TNT -> ticks left
     this.herd = new Map(); this.gone = new Set(); // tended animals waiting in unloaded chunks, and the wild ones they came from
   }
   chunk(cx, cz) { return this.chunks.get(ckey(cx, cz)); }
@@ -248,6 +248,7 @@ class World {
     const k = pack(x, y, z);
     if ((v & 255) === ID.fire) { if (!this.fires.has(k)) this.fires.set(k, 0); } else this.fires.delete(k);
     if ((v & 255) === ID.tnt_lit) { if (!this.fuse.has(k)) this.fuse.set(k, 80); } else this.fuse.delete(k);
+    const b = BLOCKS[v & 255]; if (b && (b.power || b.belt || b.pull || b.counter)) this.tech.add(k);
   }
   // terrain height and biome without generating the chunk; floating islands also give lo (their underside) and sea (the sea floor)
   column(x, z) {
@@ -298,7 +299,7 @@ class World {
         if (v === ID.stone && !flat) {
           if (!sky && this.cave(X + x, y, Z + z, base)) continue;
           const q = r();
-          if (y <= 6 && q < 0.004) v = ID.diamond_ore; else if (y <= 10 && q < 0.012) v = ID.gold_ore; else if (y <= 20 && q < 0.026) v = ID.iron_ore; else if (q < 0.04) v = ID.coal_ore; else if (y <= 14 && q > 0.982 && q <= 0.994) v = ID.red_ore; else if (q > 0.994) v = ID.gravel;
+          if (y <= 6 && q < 0.004) v = ID.diamond_ore; else if (y <= 10 && q < 0.012) v = ID.gold_ore; else if (y <= 20 && q < 0.026) v = ID.iron_ore; else if (q < 0.04) v = ID.coal_ore; else if (this.mods.includes('tech') && q < 0.08) { if (y <= 16 && q > 0.074) v = ID.lithium_ore; else if (y <= 36 && q > 0.066) v = ID.bauxite_ore; else if (y <= 48 && q > 0.055) v = ID.tin_ore; else if (y <= 60 && q < 0.052) v = ID.copper_ore; } else if (y <= 14 && q > 0.982 && q <= 0.994) v = ID.red_ore; else if (q > 0.994) v = ID.gravel;
         }
         b[at(x, y, z)] = v;
       }

@@ -62,9 +62,13 @@ const MODELS = (() => {
   const shadeB = H('cloth', [44, 34, 64]), shadeFace = H('cloth', [44, 34, 64], [[1, 3, 2, 1, [190, 130, 255]], [5, 3, 2, 1, [190, 130, 255]], [2, 6, 4, 1, [24, 18, 36]]]);
   const spiderB = H('hair', [52, 40, 40]), spiderFace = H('hair', [52, 40, 40], [[1, 1, 1, 1, [230, 40, 40]], [4, 1, 1, 1, [230, 40, 40]], [2, 2, 1, 1, [230, 40, 40]], [3, 2, 1, 1, [230, 40, 40]]]), spiderLeg = H('hair', [40, 30, 30]);
   const ember = H('blotch', [230, 100, 30], [(x, y, r) => r(x, y) > .75 ? [255, 222, 90] : null]), emberFace = H('blotch', [230, 100, 30], [[2, 3, 2, 2, [60, 20, 10]], [6, 3, 2, 2, [60, 20, 10]], [3, 7, 4, 1, [60, 20, 10]]]);
-  // Villager: robe colour by job, big nose, arms folded
-  const vSkin = H('skin', [200, 150, 110]), vFace = H('skin', [200, 150, 110], [[1, 2, 6, 1, [90, 60, 40]], [1, 3, 2, 1, WH], [2, 3, 1, 1, [60, 100, 50]], [5, 3, 2, 1, WH], [5, 3, 1, 1, [60, 100, 50]], [2, 7, 4, 1, [150, 100, 80]]]), vLeg = H('cloth', [70, 56, 46]);
-  const villager = c => { const robe = H('cloth', c, [[0, 0, 16, 2, c.map(v => v * .7)]]), arm = H('cloth', c.map(v => v * .8)); return [[0, 15, 0, 8, 18, 6, robe], [0, 29, 0, 8, 10, 8, vSkin, , vFace], [0, 27.5, -4.8, 2, 4, 1.6, vSkin], [0, 19, -3.8, 9, 3.5, 3, arm], [0, 19, -5.4, 4, 3, .4, vSkin], [-2, 6, 0, 3.5, 6, 3.5, vLeg, 'a'], [2, 6, 0, 3.5, 6, 3.5, vLeg, 'b']]; };
+  // Villager: built like the player, shirt colour and hair by job
+  const vSkin = H('skin', [214, 164, 124]), vPants = H('cloth', [58, 62, 96], [[0, 13, 16, 3, [46, 36, 32]]]), HAIR = [[86, 56, 32], [34, 28, 26], [150, 96, 44], [214, 180, 96], [62, 40, 30], [120, 70, 40]];
+  const villager = (c, i = 0) => {
+    const hair = HAIR[i % HAIR.length], shirt = H('cloth', c, [[0, 14, 16, 2, c.map(v => v * .75)]]), arm = H('cloth', c, [[0, 11, 16, 5, [214, 164, 124]]]), head = H('skin', [214, 164, 124], [[0, 0, 16, 5, hair]]), cap = H('hair', hair);
+    const face = H('skin', [214, 164, 124], [[0, 0, 8, 2, hair], [0, 2, 1, 1, hair], [7, 2, 1, 1, hair], [1, 4, 2, 1, WH], [2, 4, 1, 1, [60, 90, 150]], [5, 4, 2, 1, WH], [5, 4, 1, 1, [60, 90, 150]], [3, 6, 2, 1, [160, 96, 80]]]);
+    return [[0, 18, 0, 8, 12, 4, shirt], [0, 28, 0, 8, 8, 8, head, , face], [0, 32.5, 0, 8.6, 1, 8.6, cap], [0, 29, 4.1, 8.6, 6, .6, cap], [-6, 24, 0, 4, 12, 4, arm, 'b'], [6, 24, 0, 4, 12, 4, arm, 'a'], [-2, 12, 0, 4, 12, 4, vPants, 'a'], [2, 12, 0, 4, 12, 4, vPants, 'b']];
+  };
   const shell = H('shell', [76, 140, 70], [(x, y) => (x % 4 === 0 || y % 4 === 0) ? [50, 96, 46] : null]), tSkin = H('skin', [156, 196, 110]), tFace = H('skin', [156, 196, 110], [[0, 1, 1, 1, BK], [2, 1, 1, 1, BK]]);
   // [x, y, z, w, h, d, texture, motion, face]: y is the centre, or the hip for legs
   const m = {
@@ -98,7 +102,7 @@ const MODELS = (() => {
     ember: [[0, 5, 0, 10, 10, 10, ember, , emberFace], [0, 10.5, 0, 6, 1.5, 6, ember]],
     boat: [[0, 1.5, 0, 16, 3, 26, dark], ...both(8.5, 5, 0, 2, 7, 28, plank), [0, 5, -13, 15, 7, 2, plank], [0, 5, 13, 15, 7, 2, plank], [0, 5, 6, 15, 1.5, 4, dark]]
   };
-  m.villager = villager(VILLAGER_JOBS[0][1]); m.villager.jobs = VILLAGER_JOBS.map(j => villager(j[1]));
+  m.villager = villager(VILLAGER_JOBS[0][1]); m.villager.jobs = VILLAGER_JOBS.map((j, i) => villager(j[1], i));
   m.sheep.shorn = m.sheep.map(b => b[6] === wool ? [b[0], b[1], b[2], b[3] - 2, b[4] - 1.5, b[5] - 1.5, shorn] : b);
   return m;
 })();

@@ -21,6 +21,7 @@
   <pre id="debug" hidden></pre>
   <div id="bars"><div id="hearts"></div><div id="air"></div><div id="foods"></div></div>
   <div id="itemname"></div>
+  <div id="money" hidden></div>
   <div id="gamehud" hidden><b id="gh-name"></b><span id="gh-info"></span></div>
   <div id="hotbar"></div>
   <div id="touch">
@@ -58,6 +59,7 @@
   <label><span data-t="enter_world_name"></span><input id="c-name" maxlength="24" autocomplete="off" spellcheck="false"></label>
   <label><span data-t="enter_seed"></span><input id="c-seed" maxlength="24" autocomplete="off" spellcheck="false"></label>
   <button type="button" id="c-mode"></button><button type="button" id="c-type"></button><button type="button" id="c-biome" hidden></button>
+  <span data-t="mods"></span><div id="c-mods"></div>
   <div class="row"><button class="main" data-t="create_play"></button><button type="button" id="c-back" data-t="back"></button></div>
 </form></section>
 
@@ -104,6 +106,12 @@
   <h2 id="r-title"></h2><div id="r-stars"></div><p id="r-info"></p>
   <div class="row"><button id="r-again" class="main" data-t="gm_again"></button><button id="r-next" data-t="gm_next"></button><button id="r-menu" data-t="gm_menu"></button></div>
 </div></section>
+<section class="screen card" id="market" hidden><div>
+  <h2 data-t="market_title"></h2><p class="mtop"><b id="m-money"></b><small id="m-rp"></small><small id="m-next"></small></p>
+  <div id="m-tabs" role="tablist"><button type="button" data-tab="sell"></button><button type="button" data-tab="buy"></button><button type="button" data-tab="orders"></button><button type="button" data-tab="research"></button><button type="button" data-tab="ledger"></button></div>
+  <ul id="m-list"></ul>
+  <div class="row"><button id="m-close" data-t="back"></button></div>
+</div></section>
 <section class="screen card" id="pause" hidden><div>
   <h2 data-t="paused"></h2>
   <button id="p-go" class="main" data-t="continue"></button><button data-go="achievements" data-t="achievements"></button><button data-go="settings" data-t="settings"></button><button id="p-restart" data-t="gm_restart" hidden></button><button id="p-quit" data-t="save_quit_menu"></button>
@@ -123,6 +131,11 @@
 </div></section>
 <div id="held" hidden></div>
 
+<section class="screen card" id="book" hidden><div>
+  <h2 id="bk-head"></h2><input id="bk-title" maxlength="24" autocomplete="off" spellcheck="false">
+  <textarea id="bk-text" rows="10" maxlength="500" spellcheck="false"></textarea><div id="bk-read"></div>
+  <div class="row"><button id="bk-prev" aria-label="&lt;">◀</button><span id="bk-num"></span><button id="bk-next" aria-label="&gt;">▶</button><button id="bk-add" data-t="book_add"></button><button id="bk-close" data-t="done"></button></div>
+</div></section>
 <section class="screen card" id="sign" hidden><form>
   <h2 data-t="sign_edit_title"></h2><textarea id="signtext" rows="4" maxlength="63" spellcheck="false"></textarea>
   <div class="row"><button class="main" data-t="done"></button></div>
@@ -144,6 +157,7 @@
 <script src="js/intro.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/minigames.js"></script>
+<script src="js/tech.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
