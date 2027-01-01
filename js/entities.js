@@ -198,15 +198,19 @@ for (const s of SKINS) { // cloth, hair and a painted face for every character
   };
   for (const q of s.extra) q[6] = seen[q[6]] ??= Hide.add(cut, hex(q[6]));
 }
-function drawPlayer(o, s, x, y, z, yaw, pitch, walk, swing, light, sit = false) {
+const ARMOR_HIDE = Object.fromEntries([['leather', [150, 92, 52]], ['iron', [208, 210, 216]], ['bronze', [206, 136, 64]], ['steel', [122, 134, 150]], ['diamond', [92, 222, 222]]].map(([k, c]) => [k, Hide.add('skin', c, [[0, 0, 16, 1, c.map(v => v * .7)], [0, 15, 16, 1, c.map(v => v * .7)], [0, 0, 1, 16, c.map(v => v * .8)]])]));
+function drawPlayer(o, s, x, y, z, yaw, pitch, walk, swing, light, sit = false, armor = null) {
   const base = M4.mul(M4.move(x, y, z, 0.05), M4.ry(-yaw)), sw = Math.sin(walk) * 0.75, X = s.tex, B = (m, x0, y0, z0, x1, y1, z1, t, f) => o.box(x0, y0, z0, x1, y1, z1, t, m, light, f); let hand;
   const head = M4.chain(base, M4.move(0, 24, 0), M4.rx(-pitch));
+  const A = armor?.map(k => k && ARMOR_HIDE[k]) || []; // helmet, chestplate, leggings, boots
+  if (A[0]) { B(head, -4.6, 6.4, -4.6, 4.6, 8.7, 4.6, A[0]); B(head, -4.6, 1.5, .3, 4.6, 6.4, 4.6, A[0]); for (const e of [-1, 1]) B(head, e < 0 ? -4.6 : 3.9, 1.5, -4.6, e < 0 ? -3.9 : 4.6, 6.4, .3, A[0]); }
+  if (A[1]) B(base, -4.5, 12.6, -2.5, 4.5, 24.4, 2.5, A[1]); if (A[2]) B(base, -4.4, 11.4, -2.4, 4.4, 13.7, 2.4, A[2]);
   B(head, -4, 0, -4, 4, 8, 4, X.skin, X.face); B(head, -4.2, 6.1, -4.2, 4.2, 8.2, 4.2, X.hair); B(head, -4.2, s.long ? -1 : 2.5, 0, 4.2, 6.1, 4.3, X.hair); B(head, -4.25, 4, -4.25, -3, 6.1, 0, X.hair); B(head, 3, 4, -4.25, 4.25, 6.1, 0, X.hair);
   for (const q of s.extra) B(head, ...q);
   B(base, -4, 12, -2, 4, 24, 2, X.top, X.chest); B(base, -4.1, 12, -2.1, 4.1, 13.4, 2.1, X.belt, X.buckle); if (s.bib) B(base, -2.4, 13.4, -2.15, 2.4, 20.5, -2, X.bib);
   for (const e of [-1, 1]) {
-    const l = M4.chain(base, M4.move(e * 2, 12, 0), M4.rx(sit ? 1.45 : -sw * e)); B(l, -1.95, -9, -2, 1.95, 0, 2, X.legs); B(l, -2.05, -12, -2.2, 2.05, -9, 2.05, X.shoe);
-    const a = M4.chain(base, M4.move(e * 5.6, 23.5, 0), M4.rx(sit ? .7 : e > 0 ? sw - Math.sin(swing * 3.14) * -1.4 : -sw), M4.rz(e * 0.05)); B(a, -1.5, -7, -2, 1.5, .5, 2, X.sleeve); B(a, -1.4, -11.5, -1.9, 1.4, -7, 1.9, X.skin); if (e > 0) hand = a;
+    const l = M4.chain(base, M4.move(e * 2, 12, 0), M4.rx(sit ? 1.45 : -sw * e)); B(l, -1.95, -9, -2, 1.95, 0, 2, X.legs); B(l, -2.05, -12, -2.2, 2.05, -9, 2.05, X.shoe); if (A[2]) B(l, -2.35, -8.2, -2.35, 2.35, .3, 2.35, A[2]); if (A[3]) B(l, -2.4, -12.3, -2.5, 2.4, -8.6, 2.4, A[3]);
+    const a = M4.chain(base, M4.move(e * 5.6, 23.5, 0), M4.rx(sit ? .7 : e > 0 ? sw - Math.sin(swing * 3.14) * -1.4 : -sw), M4.rz(e * 0.05)); B(a, -1.5, -7, -2, 1.5, .5, 2, X.sleeve); if (A[1]) B(a, -1.95, -4, -2.45, 1.95, .95, 2.45, A[1]); B(a, -1.4, -11.5, -1.9, 1.4, -7, 1.9, X.skin); if (e > 0) hand = a;
   }
   return hand;
 }

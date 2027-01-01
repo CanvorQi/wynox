@@ -20,6 +20,8 @@
   <div id="ring" hidden><i></i></div>
   <pre id="debug" hidden></pre>
   <div id="bars"><div id="hearts"></div><div id="air"></div><div id="foods"></div></div>
+  <div id="xp" hidden><i></i><b></b></div><div id="armorbar" hidden></div><div id="sleep"></div>
+  <canvas id="minimap" width="160" height="160" hidden></canvas>
   <div id="itemname"></div>
   <div id="money" hidden></div>
   <div id="gamehud" hidden><b id="gh-name"></b><span id="gh-info"></span></div>
@@ -123,14 +125,26 @@
 </div></section>
 
 <section class="screen card" id="inventory" hidden><div>
-  <header><h2 id="i-title"></h2><input id="i-find" autocomplete="off" spellcheck="false"><button id="i-close" data-aria="back">×</button></header>
+  <header><h2 id="i-title"></h2><input id="i-find" autocomplete="off" spellcheck="false"><button type="button" id="i-can" hidden></button><button id="i-close" data-aria="back">×</button></header>
   <div id="i-tabs" role="tablist"></div><div id="i-body"><div id="i-grid" class="slots"></div><div id="i-craft"></div></div>
   <div id="i-box" hidden></div>
-  <div id="i-pack" class="slots"></div><div id="i-hot" class="slots"></div>
+  <div id="i-armor" class="slots"></div><div id="i-pack" class="slots"></div><div id="i-hot" class="slots"></div>
   <div id="i-tip"></div>
 </div></section>
 <div id="held" hidden></div>
 
+<section class="screen card" id="dead" hidden><div>
+  <h2 data-t="died_title"></h2><p id="d-info"></p>
+  <button id="d-go" class="main" data-t="respawn"></button>
+</div></section>
+<section class="screen card" id="mapview" hidden><div>
+  <h2 id="mv-head"></h2><canvas id="mv-cv" width="512" height="512"></canvas><ul id="mv-list"></ul>
+  <button id="mv-close" data-t="done"></button>
+</div></section>
+<section class="screen card" id="enchant" hidden><div>
+  <h2 data-t="enchant_title"></h2><div id="en-item"></div><div id="en-opts"></div><p id="en-info"></p>
+  <button id="en-close" data-t="done"></button>
+</div></section>
 <section class="screen card" id="book" hidden><div>
   <h2 id="bk-head"></h2><input id="bk-title" maxlength="24" autocomplete="off" spellcheck="false">
   <textarea id="bk-text" rows="10" maxlength="500" spellcheck="false"></textarea><div id="bk-read"></div>

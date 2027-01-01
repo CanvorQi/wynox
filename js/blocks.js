@@ -33,16 +33,18 @@ function block(key, name, code, o = {}) {
   return b;
 }
 const RED_KEYS = ['lever', 'button', 'pressure_plate', 'signal_wire', 'lamp_off', 'signal_block', 'signal_torch', 'repeater', 'piston', 'sticky_piston', 'note_block', 'tnt', 'red_dust'];
-const GEAR_KEYS = ['key', 'selection_wand', 'bucket', 'water_bucket', 'shears', 'fishing_rod', 'boat', 'flint_and_steel'];
+const ARMOR_PARTS = [['helmet', 'Helmet', 5], ['chestplate', 'Chestplate', 8], ['leggings', 'Leggings', 7], ['boots', 'Boots', 4]]; // key, name, material needed
+const ARMOR_MATS = [['leather', 'Leather', 'leather', [1, 3, 2, 1], 5], ['iron', 'Iron', 'iron_ingot', [2, 6, 5, 2], 15], ['bronze', 'Bronze', 'bronze_ingot', [2, 5, 4, 2], 12], ['steel', 'Steel', 'steel_ingot', [3, 7, 6, 3], 28], ['diamond', 'Diamond', 'diamond', [3, 8, 6, 3], 33]]; // key, name, material, defence per piece, wear
+const GEAR_KEYS = ['key', 'selection_wand', 'bucket', 'water_bucket', 'shears', 'fishing_rod', 'boat', 'flint_and_steel', 'bow', 'arrow', 'map', 'filled_map'];
 const DECOR_SHAPES = ['carpet', 'table', 'chair', 'lantern', 'torch', 'sign', 'pane'];
 const WILD = /ore$|log$|leaf$|^(grass|dirt|sand|gravel|stone|snow|water|mud|clay|bedrock|basalt|ash|obsidian|magma|ice|packed_ice|crystal_grass|dry_grass|crystal)$/;
 const MOD_IDS = ['tech', 'econ'];
 const TABS = [['all', 'grass'], ['build', 'cobblestone'], ['decor', 'lantern'], ['nature', 'flower_yellow'], ['red', 'red_dust'], ['gear', 'iron_pickaxe'], ['food', 'bread'], ['stuff', 'iron_ingot'], ['eggs', 'spawn_cow'], ['tech', 'grinder'], ['econ', 'sell_box']];
 function tabOf(i) { // which creative tab an item is listed under
   const b = i.block != null && BLOCKS[i.block]; if (i.mod) return i.mod;
-  if (i.spawn) return 'eggs'; if (RED_KEYS.includes(i.key)) return 'red'; if (i.tool || i.dmg || GEAR_KEYS.includes(i.key)) return 'gear'; if (i.food) return 'food'; if (!b) return 'stuff';
+  if (i.spawn) return 'eggs'; if (RED_KEYS.includes(i.key)) return 'red'; if (i.tool || i.dmg || i.armor || GEAR_KEYS.includes(i.key)) return 'gear'; if (i.food) return 'food'; if (!b) return 'stuff';
   if (['plant', 'cactus', 'lily_pad', 'bamboo'].includes(b.shape) || WILD.test(i.key) || ['fallen_leaves', 'pink_petals'].includes(i.key)) return 'nature';
-  if (DECOR_SHAPES.includes(b.shape) || /wool|stained|_clay$|lamp|light_block|bookshelf|furnace|chest/.test(i.key)) return 'decor';
+  if (DECOR_SHAPES.includes(b.shape) || /wool|stained|_clay$|lamp|light_block|bookshelf|furnace|chest|enchant|^bed$/.test(i.key)) return 'decor';
   return 'build';
 }
 function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.push(i); ITEM[key] = i; }
@@ -185,6 +187,16 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   EGGS.forEach(([t, n], i) => flat('spawn_' + t, n + ' Spawn Egg', '383:' + i, { spawn: t }));
   [['stone', 'Stone'], ['iron', 'Iron'], ['diamond', 'Diamond']].forEach(([k, n], i) => flat(k + '_sword', n + ' Sword', '268:' + (i + 1), { max: 1, dmg: 5 + i }));
   flat('raw_meat', 'Raw Meat', '363:0', { food: 3 }); flat('cooked_meat', 'Cooked Meat', '364:0', { food: 8 });
+  [['chicken', 'Chicken', 2, 6], ['mutton', 'Mutton', 2, 7], ['rabbit', 'Rabbit', 2, 5], ['venison', 'Venison', 3, 8], ['duck', 'Duck', 2, 6], ['crab', 'Crab Meat', 2, 6]].forEach(([k, n, a, b], i) => { flat('raw_' + k, 'Raw ' + n, (1210 + i * 2) + ':0', { food: a }); flat('cooked_' + k, 'Cooked ' + n, (1211 + i * 2) + ':0', { food: b }); });
+  flat('baked_potato', 'Baked Potato', '1222:0', { food: 6 }); flat('grilled_corn', 'Grilled Corn', '1223:0', { food: 6 }); flat('bowl', 'Bowl', '1224:0');
+  for (const [k, n, food, i] of [['mushroom_stew', 'Mushroom Stew', 7, 0], ['fish_soup', 'Fish Soup', 10, 1], ['meat_stew', 'Meat Stew', 12, 2], ['salad', 'Salad', 8, 3], ['honey_bowl', 'Bowl of Honey', 6, 4]]) flat(k, n, (1225 + i) + ':0', { food, left: 'bowl', max: 16, ...(k === 'honey_bowl' ? { heal: 4 } : {}) });
+  flat('honeycomb', 'Honeycomb', '1230:0'); flat('cookie', 'Cookie', '1231:0', { food: 2 }); flat('pumpkin_pie', 'Pumpkin Pie', '1232:0', { food: 8 });
+  // Archery, maps and enchanting
+  flat('string', 'String', '1240:0'); flat('feather', 'Feather', '1241:0'); flat('bow', 'Bow', '1242:0', { max: 1, bow: true }); flat('arrow', 'Arrow', '1243:0');
+  flat('map', 'Empty Map', '1244:0'); flat('filled_map', 'Map', '1245:0', { max: 1, map: true });
+  // Armor: four pieces in five materials
+  flat('leather', 'Leather', '1247:0');
+  ARMOR_MATS.forEach(([mat, name, , pts, mult], m) => ARMOR_PARTS.forEach(([part, pname], i) => flat(mat + '_' + part, name + ' ' + pname, (1250 + m * 4 + i) + ':0', { max: 1, armor: pts[i], part: i, mat, dur: mult * [11, 16, 15, 13][i] })));
   // Red ore circuits
   block('red_ore', 'Red Ore', '73:0', { ...pick, hard: 900, level: 2 });
   flat('red_dust', 'Red Dust', '331:0');
@@ -200,6 +212,14 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   block('checkpoint', 'Checkpoint', '1001:0', { hard: Infinity, snd: 'glass', emit: 10 });
   block('finish', 'Finish', '1002:0', { hard: Infinity, snd: 'glass', emit: 12 });
   block('locked_door', 'Locked Door', '1003:0', { hard: Infinity, snd: 'glass' });
+  // Food: crops, a wild berry bush, pumpkins, beehives and cake
+  const crop = (k, n, code, item, food) => block(k + '_crop', n, code, { ...plant, stages: [0, 1, 2, 3].map(s => k + s), item, icon: item, food });
+  crop('potato', 'Potato', '1200:0', 'potato', 1); crop('tomato', 'Tomato', '1201:0', 'tomato', 3); crop('corn', 'Corn', '1202:0', 'corn', 2); crop('pumpkin', 'Pumpkin Seeds', '1203:0', 'pumpkin_seeds');
+  block('berry_bush', 'Berries', '1204:0', { ...plant, stages: [0, 1, 2, 3].map(s => 'berry' + s), bush: true, item: 'berries', icon: 'berries', food: 2 });
+  block('pumpkin', 'Pumpkin', '1205:0', { ...axe, hard: 300, snd: 'plant', tex: ['pumpkin_side', 'pumpkin_top', 'pumpkin_top'] });
+  block('beehive', 'Beehive', '1206:0', { ...axe, hard: 300, hive: true, tex: ['beehive_side', 'beehive_top', 'beehive_top'] });
+  block('beehive_full', 'Beehive', null, { ...axe, hard: 300, hive: true, tex: ['beehive_full_side', 'beehive_top', 'beehive_top'] });
+  block('cake', 'Cake', '1207:0', { hard: 100, snd: 'cloth', shape: 'cake', flat: true, icon: 'cake_icon', tex: ['cake_side', 'cake_top', 'cake_bottom'] });
   // Tech mod
   const steel = { ...pick, hard: 700, snd: 'glass' }, machine = (m, p) => ({ ...steel, box: 'machine', machine: m, power: p, tex: [m + '_side', 'machine_top', 'machine_top'], front: m + '_front' });
   block('copper_ore', 'Copper Ore', '1100:0', { ...pick, hard: 800, level: 2 }); block('tin_ore', 'Tin Ore', '1101:0', { ...pick, hard: 800, level: 2 });
@@ -225,6 +245,9 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   block('counter', 'Fill Counter', '1132:0', { ...steel, counter: true, tex: ['counter_side', 'counter_top', 'machine_top'] });
   block('big_battery', 'Large Battery', '1133:0', { ...steel, power: 'big', tex: ['big_battery_side', 'battery_top', 'battery_top'] });
   block('market', 'Market Terminal', '1131:0', { ...steel, tex: ['market_side', 'machine_top', 'machine_top'], front: 'market_front' });
+  block('enchant_table', 'Enchanting Table', '1246:0', { ...pick, hard: 1500, level: 2, emit: 7, tex: ['enchant_side', 'enchant_top', 'obsidian'] });
+  block('bed', 'Bed', '1248:0', { ...axe, hard: 200, snd: 'cloth', shape: 'bed', flat: true, icon: 'bed_icon', tex: ['bed_side', 'bed_top', 'wood'] });
+  block('grave', 'Grave', null, { hard: 200, box: 'chest', tex: ['grave_side', 'grave_top', 'grave_top'] });
 }
 
 const DROPS = { [ID.door_top]: ID.door_bottom, [ID.lamp_on]: ID.lamp_off, [ID.crystal_lamp_on]: ID.crystal_lamp, [ID.furnace_on]: ID.furnace, [ID.farmland]: ID.dirt, [ID.farmland_wet]: ID.dirt, [ID.tnt_lit]: ID.tnt, [ID.signal_torch_off]: ID.signal_torch, [ID.repeater_on]: ID.repeater };
@@ -249,7 +272,14 @@ function dropsOf(c) {
     case ID.diamond_ore: return [['diamond', 1]];
     case ID.wheat_crop: return ripe ? [['wheat', r(1, 2)], ['wheat_seeds', r(1, 3)]] : [['wheat_seeds', 1]];
     case ID.carrot_crop: return [['carrot', ripe ? r(2, 4) : 1]];
-    case ID.tall_grass: return Math.random() < 0.3 ? [['tall_grass', 1], ['wheat_seeds', 1]] : [['tall_grass', 1]];
+    case ID.potato_crop: return [['potato', ripe ? r(2, 4) : 1]];
+    case ID.tomato_crop: return [['tomato', ripe ? r(2, 3) : 1]];
+    case ID.corn_crop: return [['corn', ripe ? r(1, 3) : 1]];
+    case ID.pumpkin_crop: return ripe ? [['pumpkin', 1], ['pumpkin_seeds', r(1, 2)]] : [['pumpkin_seeds', 1]];
+    case ID.berry_bush: return [['berries', ripe ? r(2, 4) : 1]];
+    case ID.beehive_full: return [['beehive', 1], ['honeycomb', 2]];
+    case ID.cake: return m ? [] : [['cake', 1]];
+    case ID.tall_grass: { const q = Math.random(); return q < 0.25 ? [['tall_grass', 1], ['wheat_seeds', 1]] : q < 0.31 ? [['tall_grass', 1], [['potato', 'tomato', 'corn'][r(0, 2)], 1]] : [['tall_grass', 1]]; } // sometimes a wild potato, tomato or corn
     case ID.leaf: return Math.random() < 0.1 ? [['leaf', 1], ['apple', 1]] : [['leaf', 1]];
     case ID.red_ore: return [['red_dust', r(4, 5)]];
     case ID.piston_head: return [];
@@ -321,6 +351,8 @@ function shapeBoxes(b, m, near) {
     case 'cable': { let s = link(n => !!n.power); if (!s.length) s = [1, 3]; return [[0.375, 0, 0.375, 0.625, 0.1875, 0.625], ...s.map(k => arm(k, 0.09, 0, 0.15, 0.125))]; }
     case 'pipe': return [[0.3125, 0, 0.3125, 0.6875, 0.375, 0.6875], ...link(n => n.shape === 'pipe' || !!n.box).map(k => arm(k, 0.125, 0.0625, 0.3125, 0.1875))];
     case 'panel': return [[0, 0, 0, 1, 0.25, 1]];
+    case 'bed': return [[0, 0, 0, 1, 0.5625, 1]];
+    case 'cake': return [[0.0625, 0, 0.0625, 0.9375 - (m % 6) * 0.145, 0.5, 0.9375]]; // a slice goes each time it is eaten
     case 'arm': { const f = m & 3; return [[0.15, 0, 0.15, 0.85, 0.25, 0.85], [0.4, 0.25, 0.4, 0.6, 0.75, 0.6], arm(f, 0.07, 0.62, 0.74, 0.1), arm(f, 0.13, 0.42, 0.62, 0.36)]; } // base, pole, boom and the claw over the box in front
     case 'belt': { const [sx, , sz] = SIDES[m & 3], rail = sx ? [[0, 0.125, 0, 1, 0.1875, 0.0625], [0, 0.125, 0.9375, 1, 0.1875, 1]] : [[0, 0.125, 0, 0.0625, 0.1875, 1], [0.9375, 0.125, 0, 1, 0.1875, 1]], c = 0.5 + 0.3 * (sx || sz), tip = sx ? [c - .06, 0.125, 0.4, c + .06, 0.16, 0.6] : [0.4, 0.125, c - .06, 0.6, 0.16, c + .06]; return [[0, 0, 0, 1, 0.125, 1], ...rail, tip]; } // rails along the way it runs, a bump at the front
     case 'lily_pad': return [[0, -0.13, 0, 1, -0.11, 1]]; // rests on the lowered water surface
@@ -383,7 +415,14 @@ const RECIPES = [
   ['speed_module', 1, ['processor', 1], ['red_dust', 4], ['copper_plate', 2]], ['big_battery', 1, ['battery', 4], ['processor', 1], ['steel_plate', 4]],
   ['guide_tech', 1, ['book', 1], ['copper_ingot', 1]], ['guide_econ', 1, ['book', 1], ['gold_ingot', 1]],
   ['sell_box', 1, ['chest', 1], ['gold_ingot', 1]], ['market', 1, ['iron_ingot', 4], ['glass', 1], ['red_dust', 2]],
-  ['paper', 3, ['bamboo', 3]], ['paper', 2, ['wheat', 3]], ['book', 1, ['paper', 3], ['white_wool', 1]]
+  // Food
+  ['bowl', 4, ['wood', 3]], ['pumpkin_seeds', 4, ['pumpkin', 1]], ['mushroom_stew', 1, ['bowl', 1], ['mushroom', 2]], ['fish_soup', 1, ['bowl', 1], ['cooked_fish', 1], ['potato', 1], ['carrot', 1]],
+  ['meat_stew', 1, ['bowl', 1], ['cooked_meat', 1], ['potato', 1], ['carrot', 1]], ['meat_stew', 1, ['bowl', 1], ['cooked_mutton', 1], ['potato', 1], ['carrot', 1]], ['meat_stew', 1, ['bowl', 1], ['cooked_venison', 1], ['potato', 1], ['carrot', 1]],
+  ['salad', 1, ['bowl', 1], ['tomato', 1], ['carrot', 1], ['corn', 1]], ['honey_bowl', 1, ['bowl', 1], ['honeycomb', 2]], ['cookie', 8, ['wheat', 2], ['honeycomb', 1]],
+  ['pumpkin_pie', 1, ['pumpkin', 1], ['egg', 1], ['honeycomb', 1]], ['cake', 1, ['wheat', 3], ['egg', 2], ['honeycomb', 2], ['berries', 2]], ['beehive', 1, ['wood', 6], ['flower_yellow', 3]],
+  ['paper', 3, ['bamboo', 3]], ['paper', 2, ['wheat', 3]], ['book', 1, ['paper', 3], ['white_wool', 1]],
+  ['string', 4, ['white_wool', 1]], ['bow', 1, ['stick', 3], ['string', 3]], ['arrow', 4, ['flint', 1], ['stick', 1], ['feather', 1]], ['map', 1, ['paper', 8], ['coal', 1]], ['bed', 1, ['white_wool', 3], ['wood', 3]],
+  ...ARMOR_MATS.flatMap(([mat, , fix]) => ARMOR_PARTS.map(([part, , n]) => [mat + '_' + part, 1, [fix, n]])), ['enchant_table', 1, ['book', 1], ['diamond', 2], ['obsidian', 4]]
 ].map(([out, n, ...need]) => ({ out, n, need }));
 
 // Grinder: one ore gives two dusts
@@ -394,16 +433,26 @@ const GRIND = { wheat: ['flour', 1], copper_ore: ['copper_dust', 2], tin_ore: ['
 for (const [mod, keys] of [['tech', ['copper_ore', 'tin_ore', 'bauxite_ore', 'lithium_ore', 'copper_block', 'bronze_block', 'steel_block', 'steel_beam', 'concrete_gray', 'concrete_white', 'concrete_yellow', 'concrete_blue', 'industrial_glass', 'panel_lamp', 'cable', 'coal_generator', 'solar_panel', 'wind_turbine', 'battery', 'grinder', 'electric_furnace', 'charger', 'conveyor', 'pipe', 'extractor',
   'copper_ingot', 'tin_ingot', 'aluminium_ingot', 'bronze_ingot', 'steel_ingot', 'copper_dust', 'tin_dust', 'iron_dust', 'gold_dust', 'aluminium_dust', 'lithium', 'copper_wire', 'circuit', 'motor', 'bronze_pickaxe', 'bronze_axe', 'bronze_shovel', 'bronze_sword', 'steel_pickaxe', 'steel_axe', 'steel_shovel', 'steel_sword', 'drill',
   'wire_mill', 'press', 'assembler', 'robot_arm', 'sorter', 'counter', 'big_battery', 'copper_plate', 'steel_plate', 'aluminium_plate', 'flour', 'processor', 'speed_module', 'guide_tech']], ['econ', ['sell_box', 'market', 'guide_econ']]]) for (const k of keys) ITEM[k].mod = mod;
+// Tool wear: how many uses before it breaks, and what repairs it
+for (const [mat, dur, fix] of [['wood', 60, 'wood'], ['stone', 132, 'cobblestone'], ['iron', 250, 'iron_ingot'], ['bronze', 320, 'bronze_ingot'], ['diamond', 1560, 'diamond'], ['steel', 1100, 'steel_ingot']])
+  for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'sword']) if (ITEM[mat + '_' + t]) Object.assign(ITEM[mat + '_' + t], { dur, fix });
+Object.assign(ITEM.shears, { dur: 238, fix: 'iron_ingot' }); Object.assign(ITEM.fishing_rod, { dur: 64, fix: 'stick' }); Object.assign(ITEM.flint_and_steel, { dur: 64, fix: 'flint' }); Object.assign(ITEM.bow, { dur: 384, fix: 'string' }); for (const [mat, , fix] of ARMOR_MATS) for (const [part] of ARMOR_PARTS) ITEM[mat + '_' + part].fix = fix;
+for (const mat of ['bronze', 'steel']) for (const [part] of ARMOR_PARTS) ITEM[mat + '_' + part].mod = 'tech';
+// Experience and enchanting
+const xpNeed = L => L < 15 ? 2 * L + 7 : L < 30 ? 5 * L - 38 : 9 * L - 158; // points from level L to the next
+const ORE_XP = { coal_ore: 1, red_ore: 2, diamond_ore: 5 }, SMELT_XP = { iron_ingot: .7, gold_ingot: 1, steel_ingot: 1, copper_ingot: .5, tin_ingot: .5, aluminium_ingot: .7, glass: .1 };
+const ENCH_KEYS = ['eff', 'unb', 'fort', 'sharp', 'loot', 'power', 'prot'], ROMAN = ['', 'I', 'II', 'III'];
+const enchPool = it => !it ? [] : it.armor ? ['prot', 'unb'] : it.bow ? ['power', 'unb'] : it.tool === 'sword' || it.dmg ? ['sharp', 'loot', 'unb'] : ['pickaxe', 'axe', 'shovel', 'drill'].includes(it.tool) ? ['eff', 'fort', 'unb'] : it.dur ? ['unb'] : [];
 // Tech levels: with the Economy mod on in survival, these are bought at the market terminal
 for (const [lvl, keys] of [[2, ['solar_panel', 'wind_turbine', 'battery', 'electric_furnace', 'charger', 'drill', 'panel_lamp', 'circuit', 'extractor']], [3, ['assembler', 'robot_arm', 'sorter', 'counter', 'processor']], [4, ['speed_module', 'big_battery']]]) for (const k of keys) ITEM[k].lvl = lvl;
 
 // Furnace: what turns into what, and how many items one piece of fuel cooks
-const SMELT = { flour: 'bread', copper_ore: 'copper_ingot', tin_ore: 'tin_ingot', bauxite_ore: 'aluminium_ingot', copper_dust: 'copper_ingot', tin_dust: 'tin_ingot', iron_dust: 'iron_ingot', gold_dust: 'gold_ingot', aluminium_dust: 'aluminium_ingot', iron_ingot: 'steel_ingot', raw_meat: 'cooked_meat', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
+const SMELT = { potato: 'baked_potato', corn: 'grilled_corn', raw_chicken: 'cooked_chicken', raw_mutton: 'cooked_mutton', raw_rabbit: 'cooked_rabbit', raw_venison: 'cooked_venison', raw_duck: 'cooked_duck', raw_crab: 'cooked_crab', flour: 'bread', copper_ore: 'copper_ingot', tin_ore: 'tin_ingot', bauxite_ore: 'aluminium_ingot', copper_dust: 'copper_ingot', tin_dust: 'tin_ingot', iron_dust: 'iron_ingot', gold_dust: 'gold_ingot', aluminium_dust: 'aluminium_ingot', iron_ingot: 'steel_ingot', raw_meat: 'cooked_meat', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
 const FUEL = { bamboo: 0.25, bamboo_planks: 1, coal: 8, coal_ore: 8, crystal: 16, wood: 1, log: 2, spruce_log: 2, acacia_log: 2, cherry_log: 2, crystal_log: 2, stick: 0.5 };
 
 // Chests found in the world: [item, min, max, chance], picked by the structure number kept in the chest's meta
 const LOOT = [[],
-  [['bread', 1, 3, .7], ['wheat_seeds', 2, 6, .8], ['carrot', 1, 3, .5], ['apple', 1, 4, .6], ['stick', 2, 8, .5], ['fishing_rod', 1, 1, .2]],
+  [['bread', 1, 3, .7], ['wheat_seeds', 2, 6, .8], ['carrot', 1, 3, .5], ['apple', 1, 4, .6], ['stick', 2, 8, .5], ['fishing_rod', 1, 1, .2], ['potato', 1, 4, .5], ['tomato', 1, 3, .4], ['pumpkin_seeds', 1, 3, .3], ['bowl', 1, 2, .3]],
   [['coal', 3, 10, .9], ['iron_ore', 2, 6, .7], ['torch', 4, 12, .8], ['stone_pickaxe', 1, 1, .4], ['gold_ore', 1, 3, .25], ['bread', 1, 2, .4]],
   [['iron_ingot', 2, 6, .8], ['gold_ingot', 1, 4, .5], ['diamond', 1, 2, .3], ['carrot', 1, 4, .4], ['bucket', 1, 1, .35], ['signal_wire', 4, 12, .5]],
   [['gold_ingot', 2, 7, .9], ['diamond', 1, 3, .5], ['golden_apple', 1, 1, .4], ['crystal_lamp', 1, 2, .4], ['iron_ingot', 1, 5, .6]],
@@ -417,9 +466,11 @@ const LOOT = [[],
 const VILLAGER_JOBS = [['farmer', [150, 110, 60], 'wheat', 10, 'gold_ingot', 1], ['fisher', [60, 120, 170], 'raw_fish', 6, 'gold_ingot', 1], ['butcher', [236, 232, 220], 'raw_meat', 6, 'gold_ingot', 1],
   ['smith', [70, 70, 80], 'gold_ingot', 5, 'diamond', 1], ['cleric', [150, 60, 160], 'gold_ingot', 2, 'golden_apple', 1], ['engineer', [190, 50, 50], 'gold_ingot', 1, 'red_dust', 8]];
 // What an animal leaves when it dies: [item, min, max]
-const MOB_DROPS = { chicken: [['raw_meat', 1, 1]], cow: [['raw_meat', 1, 3]], sheep: [['raw_meat', 1, 2], ['white_wool', 1, 1]], deer: [['raw_meat', 1, 3]], goat: [['raw_meat', 1, 2]], rabbit: [['raw_meat', 0, 1]],
-  duck: [['raw_meat', 1, 1]], fish: [['raw_fish', 1, 1]], penguin: [['raw_fish', 0, 1]], panda: [['bamboo', 1, 3]], turtle: [['seagrass', 1, 2]], lizard: [['coal', 0, 1]],
-  shade: [['coal', 0, 2], ['iron_ingot', 0, 1]], spider: [['white_wool', 0, 2], ['flint', 0, 1]], ember: [['coal', 1, 2], ['flint', 0, 1]] };
+const MOB_DROPS = { chicken: [['raw_chicken', 1, 1], ['feather', 0, 2]], cow: [['raw_meat', 1, 3], ['leather', 0, 2]], sheep: [['raw_mutton', 1, 2], ['white_wool', 1, 1]], deer: [['raw_venison', 1, 3]], goat: [['raw_meat', 1, 2]], rabbit: [['raw_rabbit', 0, 1]],
+  duck: [['raw_duck', 1, 1]], crab: [['raw_crab', 0, 1]], fish: [['raw_fish', 1, 1]], penguin: [['raw_fish', 0, 1]], panda: [['bamboo', 1, 3]], turtle: [['seagrass', 1, 2]], lizard: [['coal', 0, 1]],
+  shade: [['coal', 0, 2], ['iron_ingot', 0, 1]], spider: [['string', 0, 2], ['white_wool', 0, 1], ['flint', 0, 1]], ember: [['coal', 1, 2], ['flint', 0, 1]] };
 const FEED = { cow: 'wheat', sheep: 'wheat', chicken: 'wheat_seeds', duck: 'wheat_seeds', rabbit: 'carrot', deer: 'apple', panda: 'bamboo', fox: 'egg', penguin: 'raw_fish', lizard: 'coal', goat: 'wheat', turtle: 'seagrass', bee: 'flower_yellow' };
 
-const ACHIEVEMENTS = ['iron_age', 'harvest', 'breeder', 'angler', 'sailor', 'treasure', 'first_break', 'first_place', 'builder_100', 'diamond_miner', 'deep_diver', 'sky_high', 'first_day_cycle', 'first_swim'];
+const ACHIEVEMENTS = ['iron_age', 'harvest', 'breeder', 'angler', 'sailor', 'treasure', 'first_break', 'first_place', 'builder_100', 'diamond_miner', 'deep_diver', 'sky_high', 'first_day_cycle', 'first_swim',
+  'first_night', 'first_kill', 'monster_hunter', 'bowyer', 'archer', 'sniper', 'enchanter', 'level_10', 'level_30', 'cartographer', 'visit_village', 'visit_fort', 'visit_pyramid', 'visit_pagoda', 'visit_ship', 'globetrotter',
+  'chef', 'beekeeper', 'sweet_tooth', 'diamond_tools', 'steel_tools', 'gravedigger', 'rich', 'suit_up', 'sweet_dreams'];

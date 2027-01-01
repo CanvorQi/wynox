@@ -1,6 +1,6 @@
 // Bump VERSION on every release so old caches are dropped.
 const PREFIX = 'wynox-';
-const VERSION = 'v9';
+const VERSION = 'v13';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',

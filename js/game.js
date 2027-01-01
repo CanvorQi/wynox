@@ -6,7 +6,7 @@ const pkey = (x, y, z) => x + ',' + y + ',' + z;
 const RT = 6, torchBase = (p, m) => m < 4 ? [p[0] + SIDES[m][0], p[1], p[2] + SIDES[m][2]] : [p[0], p[1] - 1, p[2]]; // one circuit tick in frames; the block a torch hangs on
 let G = {}; // the world being played (or the one behind the title screen, when !G.live)
 
-const newPlayer = (x, y, z) => ({ x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: false, fly: false, hp: 20, food: 20, air: 10, peak: y, walk: 0, swing: 0, lift: 0, hunger: 0, regen: 0, sting: 0, foot: 0, boat: null });
+const newPlayer = (x, y, z) => ({ x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: false, fly: false, hp: 20, food: 20, air: 10, peak: y, walk: 0, swing: 0, lift: 0, hunger: 0, regen: 0, sting: 0, foot: 0, boat: null, lvl: 0, xp: 0 });
 
 const newDrop = (k, n, x, y, z) => ({ k, n, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, age: 0, wait: 14 });
 const newBoat = (x, y, z, yaw) => ({ x, y, z, px: x, py: y, pz: z, yaw, v: 0, vy: 0, wet: false });
@@ -20,7 +20,7 @@ const Game = {
     if (G.w) for (const c of G.w.chunks.values()) GL.free(c.mesh);
     for (const s of G.signs?.values() || []) if (s.mesh) GL.free(s.mesh);
     const w = new World(meta.seed, meta.type, meta.type === 'game' ? meta.game : meta.biome); w.mods = meta.mods || []; if (edits) w.edits = edits;
-    G = { meta, w, p: null, hot: Array(8).fill(null), pack: Array(16).fill(null), slot: 0, time: 60, signs: new Map(), ach: new Set(), placed: 0, boxes: new Map(), drops: [], boats: [], bob: null, sky: { on: false, t: 9000 }, rain: 0, falling: [], buttons: [], plate: null, undo: [], urgent: new Set(), bits: [], pend: new Map(), live: false, money: 0, econ: Econ.load(), power: new Map() };
+    G = { meta, w, p: null, hot: Array(8).fill(null), pack: Array(16).fill(null), armor: Array(4).fill(null), slot: 0, time: 60, signs: new Map(), ach: new Set(), placed: 0, boxes: new Map(), drops: [], arrows: [], stats: { kills: 0, foods: [] }, boats: [], bob: null, sky: { on: false, t: 9000 }, rain: 0, falling: [], buttons: [], plate: null, undo: [], urgent: new Set(), bits: [], pend: new Map(), live: false, money: 0, econ: Econ.load(), power: new Map() };
     w.onDirty = (x, y, z) => this.dirty(x, y, z);
     return w;
   },
@@ -42,21 +42,21 @@ const Game = {
     if (this.entering) return; this.entering = true; UI.show('loading'); this.grab(true);
     try { edits ||= await Store.edits(m.id); } catch { UI.toast(T('save_failed'), 'bad'); this.entering = false; return UI.show('worlds'); }
     const w = this.session(m, edits), fix = l => cleanStacks(l, l.length);
-    if (m.player) { G.p = Object.assign(newPlayer(...m.player.at), m.player.v); G.time = m.time; G.slot = m.slot; G.placed = m.placed; m.ach.forEach(a => G.ach.add(a)); for (const [k, t] of m.signs) G.signs.set(k, { t }); G.spawn = m.spawn;
+    if (m.player) { G.p = Object.assign(newPlayer(...m.player.at), m.player.v); G.time = m.time; G.slot = m.slot; G.placed = m.placed; m.ach.forEach(a => G.ach.add(a)); if (m.stats) G.stats = { kills: +m.stats.kills || 0, foods: (m.stats.foods || []).filter(k => ITEM[k]) }; for (const [k, t] of m.signs) G.signs.set(k, { t }); G.spawn = m.spawn;
       for (const [k, b] of m.boxes || []) G.boxes.set(k, { ...b, s: cleanStacks(b.s, b.s?.length || 3) }); G.drops = (m.drops || []).filter(d => ITEM[d[0]]).map(([k, n, x, y, z, data]) => Object.assign(newDrop(k, n, x, y, z), data ? { data } : {})); G.boats = (m.boats || []).map(b => newBoat(...b));
       w.gone = new Set(m.gone || []); for (const [t, x, y, z, baby, job] of m.mobs || []) w.keep(Object.assign(newMob(t, x, y, z, Math.random() * 360), { kept: true, baby, job })); if (m.rain) { G.sky = { on: m.rain[0], t: m.rain[1] }; G.rain = m.rain[0] ? 1 : 0; }
       G.money = +m.money || 0; G.econ = Econ.load(m.econ); G.power = new Map((m.power || []).map(([k, e]) => [k, { e: +e || 0 }])); }
     else { G.spawn = w.findSpawn(); G.p = newPlayer(...G.spawn); G.guides = true; }
-    if (m.hot) G.hot = Object.assign(G.hot, fix(m.hot)); if (m.pack) G.pack = Object.assign(G.pack, fix(m.pack));
+    if (m.hot) G.hot = Object.assign(G.hot, fix(m.hot)); if (m.pack) G.pack = Object.assign(G.pack, fix(m.pack)); if (m.armor) G.armor = Object.assign(G.armor, fix(m.armor));
     if (G.guides) for (const id of m.mods || []) if (ITEM['guide_' + id]) Inv.add('guide_' + id, 1, [G.pack]); // a new modded world starts with each mod's guide
     G.p.peak = G.p.y; G.loading = true; G.live = true; this.cam = 0; this.saveT = this.clock; this.entering = false; $('#log').textContent = ''; UI.log(T('chat_welcome')); document.body.classList.add('playing'); Econ.hud();
   },
   async save() {
     if (!G.live || G.loading || G.game) return true; const p = G.p, keys = [...G.w.unsaved], w = G.w; w.unsaved.clear();
-    Object.assign(G.meta, { played: Date.now(), time: G.time, slot: G.slot, placed: G.placed, ach: [...G.ach], spawn: G.spawn, hot: G.hot, pack: G.pack, signs: [...G.signs].map(([k, s]) => [k, s.t]),
+    Object.assign(G.meta, { played: Date.now(), time: G.time, slot: G.slot, placed: G.placed, ach: [...G.ach], spawn: G.spawn, hot: G.hot, pack: G.pack, armor: G.armor, signs: [...G.signs].map(([k, s]) => [k, s.t]),
       boxes: [...G.boxes], drops: G.drops.map(d => [d.k, d.n, d.x, d.y, d.z, ...(d.data ? [d.data] : [])]), boats: G.boats.map(b => [b.x, b.y, b.z, b.yaw]), gone: [...w.gone], rain: [G.sky.on, G.sky.t], money: G.money, econ: G.econ, power: [...G.power].map(([k, s]) => [k, Math.round(s.e)]),
       mobs: [...w.mobs.filter(m => m.kept), ...[...w.herd.values()].flat()].map(m => [m.type, m.x, m.y, m.z, m.baby || 0, m.job | 0]),
-      player: { at: [p.x, p.y, p.z], v: { yaw: p.yaw, pitch: p.pitch, hp: p.hp, food: p.food, air: p.air, fly: p.fly } } });
+      stats: G.stats, player: { at: G.dead ? [...G.spawn] : [p.x, p.y, p.z], v: { yaw: p.yaw, pitch: p.pitch, hp: G.dead ? 20 : p.hp, food: p.food, air: p.air, fly: p.fly, lvl: p.lvl | 0, xp: p.xp || 0 } } });
     try { await Store.save(G.meta, w.edits, keys); return true; } catch { keys.forEach(k => w.unsaved.add(k)); UI.toast(T('save_failed'), 'bad'); return false; }
   },
   async quit() { const g = G.game; await this.save(); this.toTitle(); if (g) UI.show('games'); },
@@ -95,7 +95,7 @@ const Game = {
     if (G.bits.length > 400) G.bits.splice(0, G.bits.length - 400);
   },
   breakBlock(h) {
-    const { x, y, z, c } = h, b = blk(c), w = G.w; if (b.id === ID.bedrock) return; Tech.used();
+    const { x, y, z, c } = h, b = blk(c), w = G.w; if (b.id === ID.bedrock) return; Tech.used(); const held = this.item(); if (held?.dur && b.hard > 0) this.wear(held.tool || held.key === 'shears' ? 1 : 2);
     const out = [[x, y, z, b.waterlogged ? ID.water : 0]];
     if (b.id === ID.door_bottom && w.block(x, y + 1, z).id === ID.door_top) out.push([x, y + 1, z, 0]);
     if (b.id === ID.door_top && w.block(x, y - 1, z).id === ID.door_bottom) out.push([x, y - 1, z, 0]);
@@ -108,16 +108,16 @@ const Game = {
     this.edit(out); Sfx.hit(b.snd, 'break'); this.bitsAt(x, y, z, b);
     if (b.shape === 'sign') { const s = G.signs.get(pkey(x, y, z)); if (s?.mesh) GL.free(s.mesh); G.signs.delete(pkey(x, y, z)); }
     this.changed(out.map(q => q.slice(0, 3)));
-    if (b.box) { for (const s of this.boxAt(x, y, z, c).s) if (s) this.spill(s.k, s.n || 1, x, y, z); G.boxes.delete(pkey(x, y, z)); }
+    if (b.box) { for (const s of this.boxAt(x, y, z, c).s) if (s) this.spill(s.k, s.n || 1, x, y, z); G.boxes.delete(pkey(x, y, z)); if (b.id === ID.grave) G.meta.grave = null; }
     if (G.meta.mode === 'survival') {
-      if (this.able(b)) { for (const [k, n] of dropsOf(c)) this.spill(k, n, x, y, z); if (b.stages && meta(c) >= 3) this.achieve('harvest'); } else this.warn('tool_weak');
+      if (this.able(b)) { const L = G.hot[G.slot]?.en?.fort || 0; for (const [k, n] of dropsOf(c)) this.spill(k, L && /_ore$/.test(b.key) && k !== b.key ? n * (1 + Math.max(0, Math.floor(Math.random() * (L + 2)) - 1)) : n, x, y, z); this.xp(ORE_XP[b.key] || 0); if (b.stages && meta(c) >= 3) this.achieve('harvest'); } else this.warn('tool_weak');
       if (loose) for (const [k, n] of dropsOf(loose)) this.spill(k, n, x, y + 1, z);
       if (b.id === ID.bamboo && out.length > 1) this.spill('bamboo', out.length - 1, x, y + 1, z);
     }
     this.achieve('first_break'); if (b.id === ID.diamond_ore && this.able(b)) this.achieve('diamond_miner');
   },
   able(b) { const i = this.item(); if (i?.tool === 'drill') return !!Tech.drill() && b.hard < Infinity; return !b.level || (i?.tool === b.tool && i.tier >= b.level); },
-  hardness(b) { const i = this.item(); if (i?.tool === 'drill' && Tech.drill()) return b.hard * .08; return b.hard * (i?.tool && i.tool === b.tool ? [1, .5, .36, .26, .17][i.tier] : 1) * (this.able(b) ? 1 : 2); },
+  hardness(b) { const i = this.item(), L = G.hot[G.slot]?.en?.eff || 0, fast = L && (i.tool === b.tool || i.tool === 'drill') ? 1 / (1 + .45 * L) : 1; if (i?.tool === 'drill' && Tech.drill()) return b.hard * .08 * fast; return fast * b.hard * (i?.tool && i.tool === b.tool ? [1, .5, .36, .26, .17][i.tier] : 1) * (this.able(b) ? 1 : 2); },
   warn(k) { if (this.clock < (this.warned || 0)) return; this.warned = this.clock + 4; UI.toast(T(k)); Sfx.play('no'); },
   facing() { return [2, 3, 0, 1][Math.round(G.p.yaw / (Math.PI / 2)) & 3]; },
   poseOf(b, h) { // meta for a freshly placed block
@@ -133,9 +133,15 @@ const Game = {
   },
   interact(h) {
     const { x, y, z, c } = h, b = blk(c), m = meta(c);
+    if (b.id === ID.grave) return this.openGrave(x, y, z, c);
+    if (b.id === ID.bed) return this.sleep(x, y, z);
+    if (b.id === ID.enchant_table) { this.free(); UI.openEnchant(); return true; }
     if (b.shape === 'trapdoor') this.edit([[x, y, z, mk(b.id, m ^ 4)]]);
     else if (b.shape === 'lever') { this.edit([[x, y, z, mk(b.id, m ^ 4)]]); this.signals([[x, y, z]]); }
     else if (b.shape === 'button') { if (!(m & 4)) { this.edit([[x, y, z, mk(b.id, m | 4)]]); this.signals([[x, y, z]]); G.buttons.push([this.clock + 1, x, y, z]); } }
+    else if (b.id === ID.berry_bush && m >= 3) { this.edit([[x, y, z, mk(b.id, 1)]]); this.spill('berries', 2 + (Math.random() * 2 | 0), x, y, z); Sfx.hit('plant', 'break'); return true; } // pick the berries, the bush stays
+    else if (b.id === ID.beehive_full) { this.edit([[x, y, z, mk(ID.beehive, m)]]); this.spill('honeycomb', 3, x, y, z); Sfx.hit('wood', 'break'); this.achieve('beekeeper'); return true; }
+    else if (b.id === ID.cake) { const p = G.p; if (G.meta.mode !== 'survival' || p.food >= 20) return false; p.food = Math.min(20, p.food + 3); this.edit([[x, y, z, m + 1 >= 6 ? 0 : mk(b.id, m + 1)]]); Sfx.play('eat'); this.achieve('sweet_tooth'); return true; }
     else if (b.id === ID.market) { if (G.meta.mode === 'survival' && hasMod('econ')) { this.free(); UI.openMarket(); } }
     else if (b.box) { this.free(); UI.openInventory(this.boxAt(x, y, z, c), b.machine ? b.key : b.box); }
     else if (b.shape === 'sign') this.openSign(x, y, z);
@@ -150,7 +156,7 @@ const Game = {
     const b = BLOCKS[it.block], swap = blk(h.c).soft; let x = h.x, y = h.y, z = h.z; if (!swap) { x += h.n[0]; y += h.n[1]; z += h.n[2]; if (!h.n[0] && !h.n[1] && !h.n[2]) return; }
     if (b.shape === 'lily_pad') { while (isWater(Math.max(0, w.get(x, y, z)))) y++; if (w.get(x, y, z) !== 0 || !isWater(w.get(x, y - 1, z))) return; }
     const cur = w.get(x, y, z); if (cur < 0 || y < 1 || y >= CH - 1 || !(cur === 0 || isWater(cur) || (swap && blk(cur).soft))) return;
-    if (b.waterlogged && !isWater(cur)) return; if (b.stages && !isSoil(w.get(x, y - 1, z))) return this.warn('need_soil');
+    if (b.waterlogged && !isWater(cur)) return; if (b.stages && !(b.bush ? [ID.grass, ID.dirt, ID.farmland, ID.farmland_wet].includes(w.get(x, y - 1, z) & 255) : isSoil(w.get(x, y - 1, z)))) return this.warn('need_soil');
     const m = this.poseOf(b, swap ? { n: [0, 1, 0] } : h), cells = b.shape === 'door' ? [[x, y, z, mk(ID.door_bottom, m)], [x, y + 1, z, mk(ID.door_top, m)]] : [[x, y, z, mk(b.id, m)]];
     if (b.shape === 'door' && !blk(Math.max(0, w.get(x, y + 1, z))).walk) return;
     if (!b.walk && w.hits(p.x, p.y, p.z, 0.3, 1.6, cells)) return;
@@ -161,10 +167,14 @@ const Game = {
     const h = this.aim(), it = this.item(); G.p.swing = 1;
     if (it?.key === 'selection_wand' && G.meta.mode === 'creative') { if (h && first) { G.sel1 = [h.x, h.y, h.z]; UI.toast(`${T('pos1_set')}: ${G.sel1.join(' ')}`); } return; }
     if (first && it?.key === 'fishing_rod') return this.cast();
+    if (first && it?.key === 'map') return this.makeMap();
+    if (first && it?.map && !(h && blk(h.c).box && !G.p.sneak)) { this.free(); return UI.openMap(G.hot[G.slot]); }
     if (first && (it?.book || it?.guide) && !(h && blk(h.c).box && !G.p.sneak)) { this.free(); return UI.openBook(G.hot[G.slot]); }
     if (first && this.useOn(this.aimEntity(h), it)) return;
     if (first && h && G.game && Mini.use(h, it)) return;
     if (first && h && !(G.p.sneak && it?.block != null) && this.interact(h)) return; // sneaking places against chests, doors and levers
+    if (it?.bow) { if (first && !G.game) this.drawBow(); return; }
+    if (first && it?.armor) return this.equip();
     if (first && it && this.useTool(it, h)) return;
     if (first && it?.food && (!h || !it.block)) return this.eat();
     if (h) this.place(h);
@@ -178,7 +188,7 @@ const Game = {
     if (first && G.meta.mode === 'survival' && it?.food && this.eat()) return;
     if (h && G.meta.mode === 'creative') this.breakBlock(h);
   },
-  eat() { const it = this.item(), p = G.p; if (!it?.food || G.meta.mode !== 'survival' || p.food >= 20) return false; p.food = Math.min(20, p.food + it.food); if (it.heal) p.hp = Math.min(20, p.hp + it.heal); Inv.useOne(); if (it.left) this.hand(it.left); Sfx.play('eat'); return true; },
+  eat() { const it = this.item(), p = G.p; if (!it?.food || G.meta.mode !== 'survival' || p.food >= 20) return false; p.food = Math.min(20, p.food + it.food); if (it.heal) p.hp = Math.min(20, p.hp + it.heal); this.ate(it.key); Inv.useOne(); if (it.left) this.hand(it.left); Sfx.play('eat'); return true; },
   pick() {
     const h = this.aim(), k = h && ITEM_OF[blk(h.c).id]; if (!k) return;
     let i = G.hot.findIndex(s => s && s.k === k); if (i >= 0) return this.select(i);
@@ -297,8 +307,12 @@ const Game = {
     if (!k) return; const a = Math.random() * 6.28, d = newDrop(k, n, x + .5, y + .35, z + .5); Object.assign(d, { vx: Math.cos(a) * .03, vz: Math.sin(a) * .03, vy: .09, wait: 14 }); G.drops.push(d); if (G.drops.length > 256) G.drops.shift();
   },
   throwItem(k, n) { const p = G.p, v = this.dir(), d = newDrop(k, n, p.x + v[0] * .4, p.y + EYE - .3, p.z + v[2] * .4); Object.assign(d, { vx: v[0] * .14, vy: v[1] * .14 + .05, vz: v[2] * .14, wait: 70 }); G.drops.push(d); },
+  wear(n = 1) { // the tool in hand wears down, and breaks when it is used up
+    const s = G.hot[G.slot], it = s && ITEM[s.k]; if (!it?.dur || !n || G.meta.mode !== 'survival' || G.game) return; const u = s.en?.unb || 0; if (u && Math.random() < u / (u + 1)) return; s.d = (s.d || 0) + n; if (s.d < it.dur) return;
+    G.hot[G.slot] = null; UI.toast(T('tool_broke').replace('{t}', itemName(it.name)), 'bad'); Sfx.play('snap'); this.hearts({ x: G.p.x + this.dir()[0], y: G.p.y + EYE - 1, z: G.p.z + this.dir()[2] }, [150, 140, 130]);
+  },
   pickBook(d) { const bag = [G.hot, G.pack].find(b => b.includes(null)); if (!bag) return d.n; bag[bag.indexOf(null)] = { k: d.k, n: 1, ...d.data }; return 0; }, // a written book keeps its pages
-  toss(all) { const s = G.hot[G.slot]; if (!s) return; const n = all && s.n ? s.n : 1; this.throwItem(s.k, n); const b = bookOf(s); if (Object.keys(b).length) G.drops[G.drops.length - 1].data = b; G.p.swing = 1; if (G.meta.mode === 'survival' && n === 1) Inv.useOne(); else G.hot[G.slot] = null; Sfx.play('pop'); },
+  toss(all) { const s = G.hot[G.slot]; if (!s) return; const n = all && s.n ? s.n : 1; this.throwItem(s.k, n); const b = stackExtra(s); if (Object.keys(b).length) G.drops[G.drops.length - 1].data = b; G.p.swing = 1; if (G.meta.mode === 'survival' && n === 1) Inv.useOne(); else G.hot[G.slot] = null; Sfx.play('pop'); },
   hand(k) { if (G.meta.mode === 'survival' && Inv.add(k, 1)) this.throwItem(k, 1); }, // into the bag, or at the feet when it is full
   stepDrops() {
     const w = G.w, p = G.p, L = G.drops;
@@ -331,7 +345,7 @@ const Game = {
     for (const [k, b] of G.boxes) {
       if (b.t !== 'furnace') continue; const [i, f, o] = b.s, out = i && SMELT[i.k], can = out && (!o || (o.k === out && o.n < maxOf(out)));
       if (b.burn <= 0 && can && f && FUEL[f.k]) { b.burn = b.max = FUEL[f.k] * 300; if (!--f.n) b.s[1] = null; }
-      if (b.burn > 0) { b.burn -= 10; if (can) { b.cook += 10; if (b.cook >= 300) { b.cook = 0; if (o) o.n++; else b.s[2] = { k: out, n: 1 }; if (!--i.n) b.s[0] = null; } } } if (!can || b.burn <= 0) b.cook = Math.max(0, can ? b.cook - 10 : 0);
+      if (b.burn > 0) { b.burn -= 10; if (can) { b.cook += 10; if (b.cook >= 300) { b.cook = 0; this.xp(SMELT_XP[out] || .1); if (o) o.n++; else b.s[2] = { k: out, n: 1 }; if (!--i.n) b.s[0] = null; } } } if (!can || b.burn <= 0) b.cook = Math.max(0, can ? b.cook - 10 : 0);
       const [x, y, z] = k.split(',').map(Number), c = G.w.get(x, y, z), want = b.burn > 0 ? ID.furnace_on : ID.furnace; if (c > 0 && blk(c).box === 'furnace' && (c & 255) !== want) this.edit([[x, y, z, mk(want, meta(c))]]);
     }
   },
@@ -350,7 +364,7 @@ const Game = {
     if (e.type === 'villager' && !e.dying) { this.trade(e, it); return done(); }
     if (it && FEED[e.type] === it.key && !(e.baby > 0) && !(e.rest > 0) && !(e.love > 0)) { G.w.tend(e); e.love = 1800; Inv.useOne(); this.hearts(e); Sfx.play('eat'); return done(); }
     if (it && e.baby > 0 && FEED[e.type] === it.key) { e.baby = Math.max(1, e.baby - 2400); Inv.useOne(); this.hearts(e, [150, 220, 90]); Sfx.play('eat'); return done(); }
-    if (it?.key === 'shears' && e.type === 'sheep' && !(e.shorn > 0) && !(e.baby > 0)) { e.shorn = 10800; this.spill('white_wool', 1 + (Math.random() * 3 | 0), e.x - .5, e.y + .6, e.z - .5); Sfx.hit('cloth', 'break'); return done(); }
+    if (it?.key === 'shears' && e.type === 'sheep' && !(e.shorn > 0) && !(e.baby > 0)) { e.shorn = 10800; this.spill('white_wool', 1 + (Math.random() * 3 | 0), e.x - .5, e.y + .6, e.z - .5); Sfx.hit('cloth', 'break'); this.wear(1); return done(); }
     if (it?.key === 'bucket' && (e.type === 'cow' || e.type === 'goat') && !(e.baby > 0)) { this.swap('milk_bucket'); Sfx.play('splash'); return done(); }
     return false;
   },
@@ -359,7 +373,7 @@ const Game = {
     const w = G.w, p = G.p, free = c => c === 0 || (c > 0 && (isWater(c) || blk(c).soft));
     if (it.tool === 'hoe') {
       if (!h || h.n[1] < 0 || ![ID.grass, ID.dirt, ID.dry_grass, ID.crystal_grass].includes(h.c & 255)) return false; const up = w.get(h.x, h.y + 1, h.z); if (up && !blk(up).soft) return false;
-      this.edit([[h.x, h.y, h.z, this.damp(h.x, h.y, h.z) ? ID.farmland_wet : ID.farmland], ...(up ? [[h.x, h.y + 1, h.z, 0]] : [])]); if (up && G.meta.mode === 'survival') for (const [k, n] of dropsOf(up)) this.spill(k, n, h.x, h.y + 1, h.z); Sfx.hit('dirt', 'dig'); return true;
+      this.edit([[h.x, h.y, h.z, this.damp(h.x, h.y, h.z) ? ID.farmland_wet : ID.farmland], ...(up ? [[h.x, h.y + 1, h.z, 0]] : [])]); if (up && G.meta.mode === 'survival') for (const [k, n] of dropsOf(up)) this.spill(k, n, h.x, h.y + 1, h.z); Sfx.hit('dirt', 'dig'); this.wear(1); return true;
     }
     if (it.key === 'bucket' || it.key === 'boat') {
       const q = w.ray([p.x, p.y + EYE, p.z], this.dir(), 5, true); if (!q || !isWater(q.c)) return it.key === 'bucket';
@@ -374,7 +388,7 @@ const Game = {
       p.swing = 1; this.hearts(m, [250, 250, 250]); Sfx.play('pop'); if (G.meta.mode === 'survival') Inv.useOne(); return true;
     }
     if (it.key === 'flint_and_steel') {
-      if (!h) return true; p.swing = 1; Sfx.play('strike');
+      if (!h) return true; p.swing = 1; Sfx.play('strike'); this.wear(1);
       if ((h.c & 255) === ID.tnt) { this.ignite(h.x, h.y, h.z); return true; }
       const q = [h.x + h.n[0], h.y + h.n[1], h.z + h.n[2]];
       if (q[1] > 0 && q[1] < CH - 1 && w.get(...q) === 0) this.edit([[...q, ID.fire]]);
@@ -399,8 +413,8 @@ const Game = {
   cast() {
     const p = G.p, v = this.dir(), b = G.bob; p.swing = 1;
     if (b) {
-      G.bob = null; Sfx.play('reel'); if (!(b.bite > 0)) return;
-      const q = Math.random(), k = q < .68 ? 'raw_fish' : q < .78 ? 'kelp' : q < .84 ? 'lily_pad' : q < .9 ? 'stick' : q < .96 ? 'iron_ore' : q < .99 ? 'gold_ingot' : 'diamond', d = newDrop(k, 1, b.x, b.y + .2, b.z); d.home = true; G.drops.push(d); Sfx.play('splash'); this.achieve('angler'); return;
+      G.bob = null; Sfx.play('reel'); this.wear(1); if (!(b.bite > 0)) return;
+      const q = Math.random(), k = q < .68 ? 'raw_fish' : q < .78 ? 'kelp' : q < .84 ? 'lily_pad' : q < .9 ? 'stick' : q < .96 ? 'iron_ore' : q < .99 ? 'gold_ingot' : 'diamond', d = newDrop(k, 1, b.x, b.y + .2, b.z); d.home = true; G.drops.push(d); Sfx.play('splash'); this.achieve('angler'); this.xp(1 + Math.floor(Math.random() * 3)); return;
     }
     G.bob = { x: p.x + v[0] * .5, y: p.y + EYE + v[1] * .5, z: p.z + v[2] * .5, vx: v[0] * .26, vy: v[1] * .26 + .07, vz: v[2] * .26, wait: 240 + Math.random() * 540, bite: 0, slot: G.slot }; Sfx.play('reel');
   },
@@ -475,12 +489,12 @@ const Game = {
 
   // ---------- Combat ----------
   strike(m) { // the player hits an animal or a monster
-    const it = this.item(), p = G.p; if (m.dying || this.clock < (this.hitAt || 0)) return; this.hitAt = this.clock + 6; p.swing = 1;
-    this.hurtMob(m, m.bot || m.npc ? 0 : G.meta.mode === 'creative' ? 99 : it?.dmg ?? (it?.tool === 'axe' ? it.tier + 1 : it?.tool ? 2 : 1), p.x, p.z, .22);
+    const it = this.item(), p = G.p; if (m.dying || this.clock < (this.hitAt || 0)) return; this.hitAt = this.clock + 0.35; p.swing = 1;
+    this.hurtMob(m, m.bot || m.npc ? 0 : G.meta.mode === 'creative' ? 99 : (it?.dmg ?? (it?.tool === 'axe' ? it.tier + 1 : it?.tool ? 2 : 1)) + Math.ceil((G.hot[G.slot]?.en?.sharp || 0) * 1.25), p.x, p.z, .22); if (it?.dur && !m.bot && !m.npc) this.wear(it.dmg ? 1 : 2);
   },
   hurtMob(m, dmg, fx, fz, push) { // red flash, knockback, blood bits; animals run, bees get angry
     if (m.dying) return; const d = Math.hypot(m.x - fx, m.z - fz) || 1;
-    m.hp = (m.hp ?? MOB_HP[m.type] ?? 6) - dmg; m.hit = 12; m.kx = (m.x - fx) / d * push; m.kz = (m.z - fz) / d * push; m.vy = .12;
+    m.hp = (m.hp ?? MOB_HP[m.type] ?? 6) - dmg; m.hit = 12; m.kx = (m.x - fx) / d * push; m.kz = (m.z - fz) / d * push; if (Math.abs(m.vy || 0) < .02) m.vy = .07; /* a small hop only from the ground, so quick hits do not juggle it out of reach */
     for (let i = 0; i < 8; i++) G.bits.push({ x: m.x + Math.random() * .4 - .2, y: m.y + .4 + Math.random() * .4, z: m.z + Math.random() * .4 - .2, vx: (Math.random() - .5) * .07, vy: .05, vz: (Math.random() - .5) * .07, c: [200, 30, 40], l: 22, s: .08 });
     Sfx.play('smack');
     if (m.hp <= 0) return this.kill(m);
@@ -491,7 +505,8 @@ const Game = {
     const w = G.w; if (!w.mobs.includes(m) || m.dying) return; if (m.src) w.gone.add(m.src);
     if (quiet) return this.vanish(m);
     m.dying = 20; m.hit = 20; m.chase = false; Sfx.play('hurt');
-    if (G.meta.mode === 'survival' && !(m.baby > 0)) for (const [k, a, b] of MOB_DROPS[m.type] || []) { const n = a + Math.floor(Math.random() * (b - a + 1)); if (n) this.spill(k, n, m.x - .5, m.y + .2, m.z - .5); }
+    const L = G.hot[G.slot]?.en?.loot || 0; if (G.meta.mode === 'survival' && !(m.baby > 0)) for (const [k, a, b] of MOB_DROPS[m.type] || []) { const n = a + Math.floor(Math.random() * (b + L - a + 1)); if (n) this.spill(k, n, m.x - .5, m.y + .2, m.z - .5); }
+    if (m.type in HOSTILE && !m.bot) { G.stats.kills++; this.achieve('first_kill'); if (G.stats.kills >= 25) this.achieve('monster_hunter'); this.xp(5); } else if (!m.npc && !m.bot && !(m.baby > 0)) this.xp(1 + Math.floor(Math.random() * 3));
   },
   vanish(m) {
     const w = G.w, i = w.mobs.indexOf(m); if (i < 0) return; w.mobs.splice(i, 1);
@@ -534,8 +549,11 @@ const Game = {
       const b = w.column(Math.floor(p.x), Math.floor(p.z)).biome; this.wx = ['desert', 'canyon', 'savanna', 'volcanic'].includes(b) ? null : ['snow', 'taiga', 'mountain', 'glacier'].includes(b) ? 'snow' : 'rain';
       Sfx.rain(this.wx === 'rain' ? G.rain * (this.lightAt(p.x, p.y + 1.2, p.z)[0] > .7 ? 1 : .35) : 0);
       const bees = w.mobs.filter(m => m.type === 'bee'), grow = []; for (const k of w.crops) {
-        const [x, y, z] = unpack(k), c = w.get(x, y, z); if (c < 0 || !blk(c).stages) { w.crops.delete(k); continue; }
-        if (Math.random() < (bees.some(b => Math.abs(b.x - x) < 10 && Math.abs(b.z - z) < 10) ? .05 : .02)) { const s = w.get(x, y - 1, z), wet = isSoil(s) && this.damp(x, y - 1, z), id = wet ? ID.farmland_wet : ID.farmland; if (isSoil(s) && (s & 255) !== id) grow.push([x, y - 1, z, id]); if (meta(c) < 3 && Math.random() < (wet ? .7 : .25)) grow.push([x, y, z, mk(c & 255, meta(c) + 1)]); }
+        const [x, y, z] = unpack(k), c = w.get(x, y, z), cb = blk(c); if (c < 0 || !(cb.stages || cb.hive)) { w.crops.delete(k); continue; }
+        const beeNear = bees.some(b => Math.abs(b.x - x) < 10 && Math.abs(b.z - z) < 10);
+        if (cb.hive) { if ((c & 255) === ID.beehive && Math.random() < (beeNear ? .08 : .01)) grow.push([x, y, z, mk(ID.beehive_full, meta(c))]); continue; } // bees fill it with honey
+        if (cb.bush) { if (meta(c) < 3 && Math.random() < .04) grow.push([x, y, z, mk(c & 255, meta(c) + 1)]); continue; } // wild bushes need no farmland
+        if (Math.random() < (beeNear ? .05 : .02)) { const s = w.get(x, y - 1, z), wet = isSoil(s) && this.damp(x, y - 1, z), id = wet ? ID.farmland_wet : ID.farmland; if (isSoil(s) && (s & 255) !== id) grow.push([x, y - 1, z, id]); if (meta(c) < 3 && Math.random() < (wet ? .7 : .25)) grow.push([x, y, z, mk(c & 255, meta(c) + 1)]); }
       } if (grow.length) w.set(grow, false);
     }
     if (G.meta.mode === 'survival' && this.n % 40 === 0) this.spawnFoes();
@@ -549,7 +567,7 @@ const Game = {
         const o = w.mobs.find(q => q.type in HOSTILE && !q.dying && Math.hypot(q.x - m.x, q.z - m.z) < 7); if (o) { m.yaw = Math.atan2(m.x - o.x, -(m.z - o.z)) / RAD; m.run = 40; m.pause = 0; continue; }
       }
       const mate = m.love > 0 && w.mobs.find(o => o !== m && o.type === m.type && o.love > 0 && Math.hypot(o.x - m.x, o.y - m.y, o.z - m.z) < 9), dx = (mate || p).x - m.x, dz = (mate || p).z - m.z, far = Math.hypot(dx, dz);
-      if (mate && far < 1.5) { m.love = mate.love = 0; m.rest = mate.rest = 7200; if (w.mobs.filter(o => o.kept && o.type === m.type).length < 24) { const b = Object.assign(newMob(m.type, m.x, m.y + .05, m.z, m.yaw), { kept: true, baby: 14400, home: m.home }); w.mobs.push(b); this.hearts(b); this.achieve('breeder'); Sfx.play('goal'); } }
+      if (mate && far < 1.5) { m.love = mate.love = 0; m.rest = mate.rest = 7200; if (w.mobs.filter(o => o.kept && o.type === m.type).length < 24) { const b = Object.assign(newMob(m.type, m.x, m.y + .05, m.z, m.yaw), { kept: true, baby: 14400, home: m.home }); w.mobs.push(b); this.hearts(b); this.achieve('breeder'); Sfx.play('goal'); this.xp(1 + Math.floor(Math.random() * 4)); } }
       else if (mate || (held && FEED[m.type] === held && far < 8 && Math.abs(p.y - m.y) < 4)) { m.yaw = Math.atan2(dx, -dz) / RAD; m.pause = far < (mate ? 1 : 1.9) ? 2 : 0; }
       else if (m.type === 'fox' && !m.kept && far < 6 && Math.abs(p.y - m.y) < 4) { m.yaw = Math.atan2(-dx, dz) / RAD; m.run = 40; m.pause = 0; }
       else if (m.type === 'fox' && this.n % 20 === 0) {
@@ -578,8 +596,97 @@ const Game = {
   },
 
   // ---------- Player ----------
-  hurt(n) { const p = G.p; if (G.meta.mode !== 'survival' || n <= 0) return; if (G.game && G.game.kind !== 'defense') { if (G.game.kind === 'parkour' || G.game.kind === 'dropper') Mini.fail(); return; } if (G.game?.done) return; p.hp -= n; this.wash = 0.45; Sfx.play('hurt'); if (p.hp <= 0) { if (G.game) { p.hp = 0; Mini.end(false); } else this.respawn(); } },
-  respawn() { const [x, y, z] = G.spawn; Object.assign(G.p, newPlayer(x, y, z), { yaw: G.p.yaw }); this.unstick(); UI.toast(T('you_died'), 'bad'); Sfx.play('dead'); },
+  hurt(n, raw) { const p = G.p; if (G.meta.mode !== 'survival' || n <= 0) return; if (G.game && G.game.kind !== 'defense') { if (G.game.kind === 'parkour' || G.game.kind === 'dropper') Mini.fail(); return; } if (G.game?.done || G.dead) return; if (!raw && !G.game) { n = this.armorHit(n); if (n <= 0) return; } p.hp -= n; this.wash = 0.45; Sfx.play('hurt'); if (p.hp <= 0) { if (G.game) { p.hp = 0; Mini.end(false); } else this.die(); } },
+  die() { // your things go into a grave where you fell and your levels are lost, unless the keepInventory rule is on
+    const p = G.p, keep = !!G.meta.rules?.keepInventory, items = [...G.hot, ...G.pack, ...G.armor], lost = keep ? 0 : p.lvl | 0; let at = null;
+    if (!keep && items.some(Boolean)) { at = this.grave(items); if (!at) for (const s of items) if (s) this.spill(s.k, s.n || 1, p.x - .5, p.y, p.z - .5); G.hot.fill(null); G.pack.fill(null); G.armor.fill(null); }
+    if (!keep) { p.lvl = 0; p.xp = 0; } p.hp = 0; if (this.night) this.night.died = true;
+    G.dead = { at, keep, lost, pos: [p.x, p.y, p.z].map(Math.floor) }; this.free(); Sfx.play('dead'); UI.dead(G.dead);
+  },
+  grave(items) { // a stone holding everything you carried, put in the nearest free space -> [x, y, z] or null
+    const w = G.w, p = G.p, x = Math.floor(p.x), z = Math.floor(p.z), free = y => { const c = w.get(x, y, z); if (c < 0) return false; const b = blk(c); return !b.id || b.walk || b.plant || isWet(c) || b.id === ID.fire; };
+    let y = clamp(Math.floor(p.y + .2), 1, CH - 2); for (let k = 0; k < 32 && !free(y); k++) y++; if (!free(y)) return null;
+    this.edit([[x, y, z, mk(ID.grave, 0)]]); this.changed([[x, y, z]]);
+    const box = newBox('chest', BLOCKS[ID.grave]); items.forEach((s, i) => { box.s[i] = s; }); G.boxes.set(pkey(x, y, z), box); G.meta.grave = [x, y, z]; return [x, y, z];
+  },
+  openGrave(x, y, z, c) { // everything goes back where it was, or wherever there is room
+    const box = this.boxAt(x, y, z, c);
+    box.s.forEach((s, i) => { const bag = i < 8 ? G.hot : i < 24 ? G.pack : G.armor, j = i < 8 ? i : i < 24 ? i - 8 : i - 24; if (s && j < bag.length && !bag[j]) { bag[j] = s; box.s[i] = null; } });
+    box.s.forEach((s, i) => { if (!s) return; const left = Inv.put(s.k, s.n || 1, Inv.bags(), s); if (left) s.n = left; else box.s[i] = null; });
+    Sfx.play('pop'); if (box.s.some(Boolean)) { UI.toast(T('grave_full'), 'bad'); return true; }
+    G.boxes.delete(pkey(x, y, z)); this.edit([[x, y, z, 0]]); this.changed([[x, y, z]]); this.bitsAt(x, y, z, BLOCKS[ID.grave]); if (G.meta.grave && G.meta.grave.join() === [x, y, z].join()) G.meta.grave = null;
+    UI.toast(T('grave_back'), 'goal'); this.achieve('gravedigger'); return true;
+  },
+  armorHit(n) { // armor takes some of the blow and wears a little for it -> the damage that gets through, in whole hearts
+    let pts = 0, prot = 0; G.armor.forEach((s, i) => {
+      if (!s) return; const it = ITEM[s.k], u = s.en?.unb || 0; pts += it.armor; prot += s.en?.prot || 0; if (u && Math.random() < u / (u + 1)) return;
+      s.d = (s.d || 0) + Math.max(1, Math.floor(n / 4)); if (s.d >= it.dur) { G.armor[i] = null; UI.toast(T('tool_broke').replace('{t}', itemName(it.name)), 'bad'); Sfx.play('snap'); }
+    });
+    const v = n * (1 - Math.min(20, pts) * .04) * (1 - Math.min(12, prot) * .04); return Math.floor(v) + (Math.random() < v % 1 ? 1 : 0);
+  },
+  equip() { // right click with a piece of armor puts it on, swapping what was there
+    const s = G.hot[G.slot], i = ITEM[s.k].part; [G.armor[i], G.hot[G.slot]] = [s, G.armor[i]]; Sfx.play('equip'); G.p.swing = 1; if (G.armor.every(Boolean)) this.achieve('suit_up'); return true;
+  },
+  sleep(x, y, z) { // a bed keeps your respawn point; at night or in a storm you sleep until morning
+    if (G.game) return false; const night = Math.sin(G.time * RAD) < -.05 || G.sky.on && G.rain > .5; G.meta.bed = [x, y, z];
+    if (!night) { UI.toast(T('bed_set') + ' · ' + T('bed_day')); return true; }
+    if (G.meta.mode === 'survival' && G.w.mobs.some(m => m.type in HOSTILE && !m.dying && !m.bot && Math.hypot(m.x - x - .5, m.y - y, m.z - z - .5) < 8)) { UI.toast(T('bed_monsters'), 'bad'); return true; }
+    const e = $('#sleep'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); Sfx.play('hmm');
+    setTimeout(() => { if (!G.live) return; G.time = 4; G.sky = { on: false, t: 9000 }; G.rain = 0; UI.toast(T('bed_morning'), 'goal'); this.achieve('sweet_dreams'); }, 1300);
+    return true;
+  },
+  revive() { G.dead = null; this.respawn(true); this.resume(); },
+  xp(n) { // experience: levels are spent at the enchanting table
+    const p = G.p; if (!n || G.meta.mode !== 'survival' || G.game || G.dead) return; p.xp = (p.xp || 0) + n; p.lvl |= 0; let up = false;
+    while (p.xp >= xpNeed(p.lvl)) { p.xp -= xpNeed(p.lvl); p.lvl++; up = true; }
+    Sfx.play(up ? 'level' : 'orb'); if (p.lvl >= 10) this.achieve('level_10'); if (p.lvl >= 30) this.achieve('level_30');
+  },
+  ate(k) { const f = G.stats.foods; if (!f.includes(k)) f.push(k); if (f.length >= 10) this.achieve('chef'); },
+  crafted(k) { const a = { bow: 'bowyer', diamond_pickaxe: 'diamond_tools', steel_pickaxe: 'steel_tools' }[k]; if (a && ACHIEVEMENTS.includes(a)) this.achieve(a); },
+  makeMap() { // an empty map becomes one of the land around you
+    const p = G.p, s = { k: 'filled_map', n: 1, mp: [Math.round(p.x), Math.round(p.z)] };
+    if (G.meta.mode === 'survival') { Inv.useOne(); if (!G.hot[G.slot]) G.hot[G.slot] = s; else if (Inv.put('filled_map', 1, Inv.bags(), s)) { this.throwItem('filled_map', 1); G.drops[G.drops.length - 1].data = { mp: s.mp }; } } else G.hot[G.slot] = s;
+    Sfx.play('craft'); this.achieve('cartographer'); UI.openMap(s); this.free();
+  },
+  drawBow() { if (G.meta.mode === 'survival' && !Inv.count('arrow')) return this.warn('no_arrows'); G.p.draw = this.clock; },
+  stepBow() { // the arrow flies when the button is let go; a longer pull shoots harder
+    const p = G.p; if (p.draw == null) return; if (!this.item()?.bow || this.busy()) { p.draw = null; return; } if (this.down.use) return;
+    const f = Math.min(1, (this.clock - p.draw) / .9); p.draw = null; if (f < .15) return;
+    const d = this.dir(), v = f * 1.05, en = G.hot[G.slot].en || {};
+    if (G.meta.mode === 'survival') { Inv.take('arrow', 1); this.wear(1); }
+    G.arrows.push({ x: p.x + d[0] * .3, y: p.y + EYE - .15 + d[1] * .3, z: p.z + d[2] * .3, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, dmg: Math.round((2 + f * 7) * (1 + .25 * (en.power || 0))), age: 0, ox: p.x, oz: p.z, pick: G.meta.mode === 'survival' });
+    Sfx.play('bow'); p.swing = 1;
+  },
+  stepArrows() {
+    const w = G.w, p = G.p, L = G.arrows;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const a = L[i]; a.px = a.x; a.py = a.y; a.pz = a.z; a.age++;
+      if (a.stuck) { if (a.age > 3600) L.splice(i, 1); else if (a.pick && Math.hypot(p.x - a.x, p.y + .8 - a.y, p.z - a.z) < 1.4 && Inv.room('arrow')) { Inv.add('arrow', 1); Sfx.play('pop'); L.splice(i, 1); } continue; }
+      if (a.age > 900) { L.splice(i, 1); continue; }
+      a.yaw = Math.atan2(a.vx, a.vz); a.pit = Math.atan2(a.vy, Math.hypot(a.vx, a.vz)); let gone = false;
+      for (let k = 0; k < 4 && !gone; k++) {
+        a.x += a.vx / 4; a.y += a.vy / 4; a.z += a.vz / 4;
+        if (w.get(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)) < 0) { L.splice(i, 1); gone = true; break; }
+        if (w.hits(a.x, a.y - .03, a.z, .03, .06)) { a.x -= a.vx / 8; a.y -= a.vy / 8; a.z -= a.vz / 8; a.stuck = true; a.age = 0; Sfx.play('thud'); gone = true; break; }
+        for (const m of w.mobs) {
+          if (m.dying) continue; const [r, h] = reach(m); if (Math.abs(a.x - m.x) > r || Math.abs(a.z - m.z) > r || a.y < m.y || a.y > m.y + h) continue;
+          this.hurtMob(m, m.npc || m.bot ? 0 : a.dmg, a.x - a.vx * 4, a.z - a.vz * 4, .18); this.achieve('archer'); if (Math.hypot(a.ox - m.x, a.oz - m.z) >= 24) this.achieve('sniper');
+          L.splice(i, 1); gone = true; break;
+        }
+      }
+      if (gone) continue; const drag = isWet(Math.max(0, w.get(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)))) ? .9 : .9967;
+      a.vx *= drag; a.vz *= drag; a.vy = a.vy * drag - .0056;
+    }
+  },
+  explore() { // achievements for reaching structures and surviving the night; one check every few seconds
+    if (G.meta.mode !== 'survival' || G.game || this.n % 120) return; const p = G.p, night = Math.sin(G.time * RAD) < -.05;
+    if (night) this.night ||= { died: false }; else if (this.night) { if (!this.night.died) this.achieve('first_night'); this.night = null; }
+    if (G.money >= 1000) this.achieve('rich'); if (G.armor.every(Boolean)) this.achieve('suit_up');
+    const kinds = ['village', 'fort', 'pyramid', 'pagoda', 'ship'], k = kinds[(this.n / 120) % kinds.length | 0];
+    if (!G.ach.has('visit_' + k)) { const f = G.w.locate(k, Math.floor(p.x), Math.floor(p.z), 2); if (f && Math.hypot(f[0] - p.x, f[2] - p.z) < 40) { this.achieve('visit_' + k); if (kinds.every(q => G.ach.has('visit_' + q))) this.achieve('globetrotter'); } }
+  },
+  respawn(quiet) { let [x, y, z] = G.spawn; const p = G.p, bed = G.meta.bed, c = bed ? G.w.get(...bed) : -1;
+    if (bed && (c < 0 || blk(c).id === ID.bed)) [x, y, z] = [bed[0] + .5, bed[1] + .6, bed[2] + .5]; else if (bed) { G.meta.bed = null; UI.toast(T('bed_missing'), 'bad'); } Object.assign(p, newPlayer(x, y, z), { yaw: p.yaw, lvl: p.lvl, xp: p.xp }); this.unstick(); if (!quiet) { UI.toast(T('you_died'), 'bad'); Sfx.play('dead'); } },
   unstick() { const p = G.p; for (let i = 0; i < CH && G.w.chunk(p.x >> 4, p.z >> 4) && G.w.hits(p.x, p.y, p.z); i++) p.y = Math.floor(p.y) + 1; p.py = p.peak = p.y; },
   stepPlayer() {
     const p = G.p, w = G.w, k = this.keys, busy = this.busy(), key = c => !busy && k.has(c); p.px = p.x; p.py = p.y; p.pz = p.z;
@@ -605,7 +712,7 @@ const Game = {
     if (w.hits(p.x, p.y + p.vy, p.z)) {
       if (p.vy < 0) {
         p.ground = true; const steps = Math.ceil(-p.vy / 0.01); for (let i = 0; i < steps && !w.hits(p.x, p.y - 0.01, p.z); i++) p.y -= 0.01;
-        const d = p.peak - p.y; if (!wet && !p.fly && d > 3) this.hurt(Math.floor(d - 2.5)); else if (!was && d > 1) Sfx.hit(w.block(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)).snd || 'dirt', 'step'); if (p.fly) p.fly = false;
+        const d = p.peak - p.y; if (!wet && !p.fly && d > 3) this.hurt(Math.floor(d - 2.5), true); else if (!was && d > 1) Sfx.hit(w.block(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)).snd || 'dirt', 'step'); if (p.fly) p.fly = false;
       } p.vy = 0;
     } else p.y += p.vy;
     p.peak = p.ground || wet || p.fly ? p.y : Math.max(p.peak, p.y);
@@ -625,8 +732,8 @@ const Game = {
     const p = G.p, w = G.w;
     if (G.meta.mode === 'survival' && !G.game) {
       if ((p.hunger += p.sprint ? 3 : 1) > 2700) { p.hunger = 0; p.food = Math.max(0, p.food - 1); }
-      if (p.regen++ > 240) { p.regen = 0; if (p.food <= 0) this.hurt(1); else if (p.food >= 18) p.hp = Math.min(20, p.hp + 1); }
-      if (head) { p.air = Math.max(0, p.air - STEP); if (!p.air && p.sting-- <= 0) { p.sting = 60; this.hurt(1); } } else p.air = Math.min(10, p.air + 0.1);
+      if (p.regen++ > 240) { p.regen = 0; if (p.food <= 0) this.hurt(1, true); else if (p.food >= 18) p.hp = Math.min(20, p.hp + 1); }
+      if (head) { p.air = Math.max(0, p.air - STEP); if (!p.air && p.sting-- <= 0) { p.sting = 60; this.hurt(1, true); } } else p.air = Math.min(10, p.air + 0.1);
       if (p.thorn > 0) p.thorn--; else for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) for (let y = 0; y < 2; y++) { const X = Math.floor(p.x) + x, Z = Math.floor(p.z) + z; if (!(p.thorn > 0) && w.block(X, Math.floor(p.y) + y, Z).harm && Math.abs(p.x - X - 0.5) < 0.79 && Math.abs(p.z - Z - 0.5) < 0.79) { p.thorn = 42; this.hurt(1); } }
     }
   },
@@ -646,7 +753,7 @@ const Game = {
   },
   tick() {
     const p = G.p; this.clock += STEP; this.n = (this.n || 0) + 1;
-    if (G.title) { G.time = 62 + Math.sin(this.clock * 0.03) * 30; } else { G.time = (G.time + 0.4 * STEP) % 360; this.stepBoats(); this.stepPlayer(); this.breakStep(); this.machines(); this.stepDrops(); this.stepBob(); this.stepBoxes(); this.nature(); this.stepFire(); Mini.tick(); Tech.tick(); }
+    if (G.title) { G.time = 62 + Math.sin(this.clock * 0.03) * 30; } else { G.time = (G.time + 0.4 * STEP) % 360; this.stepBoats(); this.stepPlayer(); this.breakStep(); this.machines(); this.stepDrops(); this.stepBow(); this.stepArrows(); this.explore(); this.stepBob(); this.stepBoxes(); this.nature(); this.stepFire(); Mini.tick(); Tech.tick(); }
     if (p.swing > 0) p.swing = Math.max(0, p.swing - 0.07);
     if (this.repeat && !this.busy() && this.clock > this.repeat) { this.repeat = this.clock + 0.22; if (this.down.use) this.use(false); else if (this.down.hit) this.hit(false); }
     this.fall(); for (const m of G.w.mobs) if (Math.hypot(m.x - p.x, m.z - p.z) < Settings.v.dist * 16) stepMob(G.w, m);
@@ -722,7 +829,7 @@ const Game = {
     for (const m of G.w.mobs) { const x = mix(m.px, m.x, alpha), y = mix(m.py, m.y, alpha), z = mix(m.pz, m.z, alpha), r = rel(x, y, z); if (Math.hypot(r[0], r[2]) < Math.min(64, e.far)) { if (m.type === 'firefly' && Math.sin(G.time * RAD) > .1) continue; const l = this.lightAt(x, y + .5, z); drawMob(sk, m, ...r, GLOW[m.type] ? [l[0], 1] : l); } }
     for (const b of G.boats) { const r = rel(mix(b.px, b.x, alpha), mix(b.py, b.y, alpha), mix(b.pz, b.z, alpha)); if (Math.hypot(...r) < Math.min(80, e.far)) drawMob(sk, { type: 'boat', walk: 0, yaw: b.yaw / RAD }, ...r, this.lightAt(b.x, b.y + 1, b.z)); }
     for (const b of G.bits) { const r = rel(b.x, b.y, b.z); o.add(r[0], r[1], r[2], r[0] + b.s, r[1] + b.s, r[2] + b.s, b.c, null, this.lit(this.lightAt(b.x, b.y, b.z), e)); }
-    let hand; if (this.cam && !G.title) hand = drawPlayer(sk, SKINS[S.skin], ...rel(...ip), p.yaw, p.pitch, p.walk, p.swing, this.lightAt(p.x, p.y + 1, p.z), !!p.boat);
+    let hand; if (this.cam && !G.title) hand = drawPlayer(sk, SKINS[S.skin], ...rel(...ip), p.yaw, p.pitch, p.walk, p.swing, this.lightAt(p.x, p.y + 1, p.z), !!p.boat, G.meta.mode === 'survival' ? G.armor.map(s => s && ITEM[s.k].mat) : null);
     GL.skinned(this.hideM, sk, e); if (G.bob) this.drawLine(o, rel, alpha, e, hand); if (G.live) this.drawRain(o, e);
     const aim = G.live && !this.busy() ? this.aim() : null, box = (q, g, w, c) => { const a = rel(q[0] - g, q[1] - g, q[2] - g), b = rel(q[3] + g, q[4] + g, q[5] + g); for (const [i, j, k] of [[0, 1, 2], [1, 0, 2], [2, 0, 1]]) for (const u of [a, b]) for (const v of [a, b]) { const lo = [0, 0, 0], hi = [0, 0, 0]; lo[i] = a[i]; hi[i] = b[i]; lo[j] = u[j] - w; hi[j] = u[j] + w; lo[k] = v[k] - w; hi[k] = v[k] + w; o.add(...lo, ...hi, c, null, [1.4, 1.4, 1.4]); } };
     if (aim) { const s = shapeBoxes(blk(aim.c), meta(aim.c), G.w.near(aim.x, aim.y, aim.z)), P = [aim.x, aim.y, aim.z]; box([0, 1, 2, 3, 4, 5].map(i => P[i % 3] + (i < 3 ? Math.min : Math.max)(...s.map(q => q[i]))), .003, .007, [18, 12, 34]); }
@@ -731,6 +838,10 @@ const Game = {
     for (const d of G.drops) {
       const r = rel(mix(d.px, d.x, alpha), mix(d.py, d.y, alpha), mix(d.pz, d.z, alpha)); if (Math.hypot(...r) > 40) continue; const flat = ITEM[d.k].flat, spin = d.age * .03, up = .2 + Math.sin(d.age * .06) * .05, l = this.lightAt(d.x, d.y + .4, d.z);
       for (let i = 0; i < Math.min(3, Math.ceil(d.n / 8)); i++) this.drawItem(d.k, M4.chain(M4.move(r[0], r[1] + up + i * .05, r[2]), M4.ry(spin), M4.move(i * .06, 0, i * .07, flat ? .42 : .27)), e, l);
+    }
+    for (const a of G.arrows) {
+      const r = rel(mix(a.px ?? a.x, a.x, alpha), mix(a.py ?? a.y, a.y, alpha), mix(a.pz ?? a.z, a.z, alpha)); if (Math.hypot(...r) > 48) continue;
+      for (const t of [0, Math.PI / 2]) this.drawItem('arrow', M4.chain(M4.move(...r), M4.ry((a.yaw || 0) - Math.PI / 2), M4.rz(a.pit || 0), M4.rx(t), M4.rz(-Math.PI / 4), M4.move(0, 0, 0, .55)), e, this.lightAt(a.x, a.y, a.z)); // two crossed planes, so it shows from every side
     }
     for (const f of G.falling) GL.model(this.modelOf(ITEM_OF[f.id]).m, M4.move(...rel(f.x + .5, mix(f.py, f.y, alpha) + .5, f.z + .5)), e, ...this.lightAt(f.x, f.y + 1, f.z));
     for (const [k, s] of G.signs) {
@@ -778,7 +889,7 @@ const Game = {
       if (!$('#chat').hidden) { if (e.code === 'Escape') { e.preventDefault(); this.closeChat(); } return; }
       if (!G.live || G.loading) { if (e.code === 'Escape' && !G.loading && ['worlds', 'settings', 'help', 'skins', 'create', 'confirm', 'options', 'games'].includes(UI.cur)) UI.show(['create', 'confirm', 'options'].includes(UI.cur) ? 'worlds' : 'title'); return; }
       if (UI.cur) {
-        if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); if (UI.cur === 'sign') this.closeSign(); else if (UI.cur === 'gresult') this.quit(); else if (UI.cur === 'settings' || UI.cur === 'achievements') { Settings.save(); UI.show('pause'); } else this.resume(); }
+        if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); if (UI.cur === 'dead') this.revive(); else if (UI.cur === 'sign') this.closeSign(); else if (UI.cur === 'gresult') this.quit(); else if (UI.cur === 'settings' || UI.cur === 'achievements') { Settings.save(); UI.show('pause'); } else this.resume(); }
         else if (e.code === 'KeyE' && UI.cur === 'inventory' && e.target.id !== 'i-find') this.resume(); return;
       }
       if (e.metaKey || e.altKey || (e.ctrlKey && !/^(Key[WASDQ]|Arrow|Space|Control|Shift)/.test(e.code))) return;
@@ -840,13 +951,14 @@ const Commands = {
       const f = G.w.locate(k, Math.floor(G.p.x), Math.floor(G.p.z)); if (!f) return `No ${k} found nearby`;
       return `Nearest ${k}: X ${f[0]}  Y ${f[1]}  Z ${f[2]} (${Math.round(Math.hypot(f[0] - G.p.x, f[2] - G.p.z))} blocks away) - /tp ${f[0]} ${f[1] + 2} ${f[2]}`;
     },
-    help: () => ['/tp x y z, /locate <structure>, /time <0-360>, /day, /night, /weather <rain|clear>, /spawn, /setspawn, /seed, /pos', '/gamemode <c|s> (/gmc, /gms), /fly, /heal, /feed, /kill', '/give <item> [count], /items [filter], /clear', 'Edit (creative): /pos1 /pos2 /desel /fill <block> /replace <a> <b> /copy /paste /undo'],
+    help: () => ['/tp x y z, /locate <structure>, /time <0-360>, /day, /night, /weather <rain|clear>, /spawn, /setspawn, /seed, /pos', '/gamemode <c|s> (/gmc, /gms), /fly, /heal, /feed, /kill, /gamerule keepInventory <true|false>', '/give <item> [count], /items [filter], /clear', 'Edit (creative): /pos1 /pos2 /desel /fill <block> /replace <a> <b> /copy /paste /undo'],
     tp(...a) { const v = a.map(Number); if (v.length !== 3 || !v.every(Number.isFinite) || Math.abs(v[0]) > 1e6 || Math.abs(v[2]) > 1e6) return 'Usage: /tp x y z'; v[1] = clamp(v[1], 1, 200); this.tp(...v); return `Teleported to ${v.join(' ')}`; },
     time(t) { t = parseFloat(t); if (!Number.isFinite(t)) return 'Usage: /time <0-360>'; G.time = (t % 360 + 360) % 360; return `Time ${G.time}`; }, day() { G.time = 60; return 'Time set to day'; }, night() { G.time = 250; return 'Time set to night'; },
     weather(w) { if (w !== 'rain' && w !== 'clear') return 'Usage: /weather <rain|clear>'; G.sky = { on: w === 'rain', t: 9000 }; return 'Weather: ' + w; },
     spawn() { this.tp(...G.spawn); return 'Teleported to spawn'; }, setspawn() { G.spawn = [G.p.x, G.p.y, G.p.z]; return 'Spawn set'; }, seed: () => `Seed: ${G.w.seed}`, pos: () => `X ${G.p.x.toFixed(1)}  Y ${G.p.y.toFixed(1)}  Z ${G.p.z.toFixed(1)}`,
     gamemode(m) { const k = { c: 'creative', 1: 'creative', creative: 'creative', s: 'survival', 0: 'survival', survival: 'survival' }; if (m && !Object.hasOwn(k, m)) return 'Usage: /gamemode <c|s>'; return this.mode(m ? k[m] : G.meta.mode === 'creative' ? 'survival' : 'creative'); }, gmc() { return this.mode('creative'); }, gms() { return this.mode('survival'); },
-    fly() { if (G.meta.mode !== 'creative') return 'Flying needs creative mode'; Game.toggleFly(); return `Flying: ${G.p.fly ? 'on' : 'off'}`; }, heal() { Object.assign(G.p, { hp: 20, food: 20, air: 10 }); return 'Healed'; }, feed() { G.p.food = 20; return 'Fed'; }, kill() { Game.respawn(); },
+    fly() { if (G.meta.mode !== 'creative') return 'Flying needs creative mode'; Game.toggleFly(); return `Flying: ${G.p.fly ? 'on' : 'off'}`; }, heal() { Object.assign(G.p, { hp: 20, food: 20, air: 10 }); return 'Healed'; }, feed() { G.p.food = 20; return 'Fed'; }, kill() { if (G.meta.mode === 'survival' && !G.game) Game.hurt(1e9); else Game.respawn(); },
+    gamerule(k, v) { const n = { keepinventory: 'keepInventory' }[String(k).toLowerCase()], use = 'Usage: /gamerule keepInventory <true|false>'; if (!n) return use; G.meta.rules ||= {}; if (v === undefined) return `${n} = ${!!G.meta.rules[n]}`; if (v !== 'true' && v !== 'false') return use; G.meta.rules[n] = v === 'true'; return `${n} = ${v}`; },
     give(n, c = '1') { const i = this.find(n), q = clamp(parseInt(c, 10) || 0, 0, 1536); if (!i) return `Unknown item: ${n || '?'} (/items to list names)`; if (!q) return 'Usage: /give <item> [count]'; const left = Inv.add(i.key, q); if (left) for (let n = left; n > 0; n -= maxOf(i.key)) Game.throwItem(i.key, Math.min(n, maxOf(i.key))); return `Gave ${q} x ${itemName(i.name)}`; },
     items(f = '') { const n = ITEMS.map(i => i.name.toLowerCase().replace(/ /g, '_')).filter(k => k.includes(f.toLowerCase())).sort(); if (!n.length) return 'No items found'; const o = []; for (let i = 0; i < n.length; i += 10) o.push(n.slice(i, i + 10).join(', ')); return o; }, clear() { G.hot.fill(null); G.pack.fill(null); return 'Inventory cleared'; },
     pos1() { return this.edit(() => { G.sel1 = this.feet(); return `Pos1: ${G.sel1.join(' ')}`; }); }, pos2() { return this.edit(() => { G.sel2 = this.feet(); return `Pos2: ${G.sel2.join(' ')}`; }); }, desel() { G.sel1 = G.sel2 = null; return 'Selection cleared'; },

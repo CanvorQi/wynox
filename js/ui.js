@@ -20,10 +20,11 @@ const UI = {
   // ---------- Slots ----------
   slot(s, tag = 'button') { const e = document.createElement(tag); e.className = 'slot'; if (tag === 'button') e.type = 'button'; this.fillSlot(e, s); return e; },
   fillSlot(e, s) {
-    const key = s ? s.k + '|' + (s.n || '') + '|' + Math.round(s.e || 0) : ''; if (e.dataset.key === key) return; e.dataset.key = key; e.textContent = '';
+    const key = s ? s.k + '|' + (s.n || '') + '|' + Math.round(s.e || 0) + '|' + (s.d || 0) + (s.en ? JSON.stringify(s.en) : '') : ''; if (e.dataset.key === key) return; e.dataset.key = key; e.textContent = ''; e.classList.toggle('ench', !!s?.en);
     if (!s) return e.removeAttribute('aria-label');
     const i = new Image(); i.src = Tex.icon(s.k); i.alt = ''; i.draggable = false; e.append(i); e.setAttribute('aria-label', itemName(ITEM[s.k].name));
     if (s.n > 1) { const b = document.createElement('b'); b.textContent = s.n; e.append(b); }
+    const it = ITEM[s.k]; if (it.dur && s.d > 0) { const u = document.createElement('u'), f = 1 - s.d / it.dur; u.style.width = f * 80 + '%'; u.style.background = `hsl(${f * 120},80%,50%)`; e.append(u); } // wear left
     if (ITEM[s.k].tool === 'drill' && s.e !== undefined) { const u = document.createElement('u'); u.style.width = s.e / DRILL_MAX * 80 + '%'; e.append(u); } // charge left
   },
 
@@ -33,20 +34,46 @@ const UI = {
     const heart = ['.kk...kk..', 'kabk.kaak.', 'kbaakaaak.', 'kaaaaaack.', 'kaaaaaack.', '.kaaaack..', '..kaack...', '...kck....', '....k.....'], apple = ['.....kk...', '...kkgk...', '..kakkakk.', '.kabaaaack', '.kbaaaaack', '.kaaaaaack', '.kaaaaacck', '..kaaacck.', '...kkkkk..'];
     const half = r => r.map(l => [...l].map((c, x) => x > 4 && 'abc'.includes(c) ? 'x' : c).join('')), none = r => r.map(l => l.replace(/[abcg]/g, 'x')), bubble = ['..kkkkk...', '.kaaaaak..', 'kabbaaaak.', 'kabaaaaak.', 'kaaaaaaak.', 'kaaaaaaak.', 'kaaaaaaak.', '.kaaaaak..', '..kkkkk...'];
     const K = { k: '#120f28', x: '#3a3560' }, H = { ...K, a: '#f0416d', b: '#ffc4d4', c: '#b8244e' }, F = { ...K, a: '#e2483c', b: '#ffb09c', c: '#a82c2c', g: '#6cc04a' };
-    this.pip = { hearts: [none(heart), half(heart), heart].map(r => draw(r, H)), foods: [none(apple), half(apple), apple].map(r => draw(r, F)), air: [null, null, draw(bubble, { k: '#2a4a8a', a: '#8ac4ff99', b: '#fff' })] };
-    for (const id of ['hearts', 'foods', 'air']) for (let i = 0; i < 10; i++) $('#' + id).append(document.createElement('i'));
+    const plate = ['.kk...kk.', 'kabk.kbak', 'kaaakaaak', 'kaaaaaaak', '.kaaaaak.', '.kaaaaak.', '.kaaaaak.', '.kaaaack.', '..kkkkk..'];
+    this.pip = { armorbar: [none(plate), half(plate), plate].map(r => draw(r, { ...K, a: '#c8ccd8', b: '#ffffff', c: '#8a8e9c' })), hearts: [none(heart), half(heart), heart].map(r => draw(r, H)), foods: [none(apple), half(apple), apple].map(r => draw(r, F)), air: [null, null, draw(bubble, { k: '#2a4a8a', a: '#8ac4ff99', b: '#fff' })] };
+    for (const id of ['hearts', 'foods', 'air', 'armorbar']) for (let i = 0; i < 10; i++) $('#' + id).append(document.createElement('i'));
     for (let i = 0; i < 8; i++) { const e = this.slot(null, 'div'); e.onpointerdown = ev => { ev.stopPropagation(); Game.select(i); }; $('#hotbar').append(e); }
   },
   bar(id, v) { const s = id + Math.ceil(v); if (this.seen[id] === s) return; this.seen[id] = s; [...$('#' + id).children].forEach((e, i) => { const k = Math.max(0, Math.min(2, Math.ceil(v) - i * 2)); e.style.backgroundImage = this.pip[id][k] || 'none'; }); },
   hud() {
     const p = G.p, s = G.meta.mode === 'survival'; $('#bars').hidden = !s;
     if (s) { this.bar('hearts', p.hp); this.bar('foods', p.food); this.bar('air', p.air < 10 ? p.air * 2 : 0); }
+    const ap = armorPts(), ab = $('#armorbar'); ab.hidden = !s || !!G.game || !ap; if (!ab.hidden) this.bar('armorbar', ap);
+    const xe = $('#xp'); xe.hidden = !s || !!G.game; if (!xe.hidden) { xe.firstChild.style.width = Math.min(100, (p.xp || 0) / xpNeed(p.lvl | 0) * 100) + '%'; xe.lastChild.textContent = p.lvl || ''; }
+    const mm = $('#minimap'), ms = G.hot[G.slot]; mm.hidden = !ITEM[ms?.k]?.map; if (!mm.hidden && performance.now() > (this.mmT || 0)) { this.mmT = performance.now() + 100; Maps.paint(mm, ms, 1); }
     [...$('#hotbar').children].forEach((e, i) => { this.fillSlot(e, G.hot[i]); e.classList.toggle('on', i === G.slot); });
     const h = G.hot[G.slot], k = G.slot + (h ? h.k : '') + Lang.cur;
     if (this.seen.item !== k) { this.seen.item = k; const e = $('#itemname'); e.textContent = h ? h.ti || itemName(ITEM[h.k].name) : ''; e.classList.add('on'); clearTimeout(this.nameT); this.nameT = setTimeout(() => e.classList.remove('on'), 1400); }
     if (this.box && this.cur === 'inventory') this.boxHud();
     const b = G.breaking, r = $('#ring'); r.hidden = !b; if (b) r.firstChild.style.width = Math.min(100, b.t * 100) + '%';
     $('#b-fly').hidden = $('#b-down').hidden = s; if (!s) $('#b-down').hidden = !p.fly;
+  },
+
+  dead(d) { // the death screen: where your things are, and what was lost
+    const l = [d.keep ? T('died_keep') : d.at ? T('died_grave').replace('{p}', d.at.join(' ')) : '']; if (d.lost) l.push(T('died_xp').replace('{n}', d.lost)); l.push(`X ${d.pos[0]}  Y ${d.pos[1]}  Z ${d.pos[2]}`);
+    $('#d-info').textContent = l.filter(Boolean).join('\n'); this.show('dead'); UI.log(T('died_title') + ' ' + d.pos.join(' '));
+  },
+  openMap(s) { this.mapS = s; $('#mv-head').textContent = itemName(ITEM.filled_map.name) + (s.mp ? ` (${s.mp[0]}, ${s.mp[1]})` : ''); Maps.paint($('#mv-cv'), s, 4); this.show('mapview');
+    const u = $('#mv-list'); u.textContent = ''; const add = (c, t) => { const li = document.createElement('li'), b = document.createElement('b'); b.style.background = c; li.append(b, t); u.append(li); };
+    add('#fff', T('map_you')); add('#ffd84a', T('map_spawn')); if (G.meta.bed) add('#e04848', itemName(ITEM.bed.name)); if (G.meta.grave) add('#9a9aa6', itemName(BLOCKS[ID.grave].name));
+    const seen = new Set(Maps.get(s).marks.map(m => m.kind)); for (const k of seen) add(MAP_MARKS[k] || '#f0f', T('st_' + k)); if (!seen.size) add('transparent', T('map_none'));
+  },
+  openEnchant() { // spend levels and red dust to put one of three enchantments on what you hold
+    this.show('enchant'); const s = G.hot[G.slot], it = s && ITEM[s.k], pool = enchPool(it), p = G.p, cr = G.meta.mode === 'creative', box = $('#en-item'), o = $('#en-opts'); box.textContent = ''; o.textContent = '';
+    if (s) box.append(this.slot(s, 'div'), document.createTextNode((s.ti || itemName(it.name)) + (s.en ? ' · ' + enchText(s.en) : '')));
+    $('#en-info').textContent = !s ? T('enchant_hold') : !pool.length ? T('enchant_none') : cr ? '' : `${T('level')} ${p.lvl | 0} · ${itemName(ITEM.red_dust.name)} ${Inv.count('red_dust')}`;
+    if (!pool.length) return; p.eseed ??= Math.random() * 1e9 | 0; const used = [];
+    [[1, 3], [2, 10], [3, 20]].forEach(([lv, need], i) => {
+      const r = rng(p.eseed + i * 977 + s.k.length * 31), up = pool.filter(k => (s.en?.[k] || 0) < lv), fresh = up.filter(k => !used.includes(k)), from = fresh.length ? fresh : up.length ? up : pool, k = from[r() * from.length | 0]; used.push(k); const ok = cr || ((p.lvl | 0) >= need && Inv.count('red_dust') >= lv) && (s.en?.[k] || 0) < lv;
+      const b = document.createElement('button'); b.type = 'button'; b.disabled = !ok; b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = T('en_' + k) + ' ' + ROMAN[lv]; b.lastChild.textContent = cr ? '' : T('enchant_cost').replace('{r}', need).replace('{c}', lv).replace('{d}', lv);
+      b.onclick = () => { if (!cr) { p.lvl -= lv; p.xp = 0; Inv.take('red_dust', lv); } s.en = { ...s.en, [k]: lv }; p.eseed = Math.random() * 1e9 | 0; Sfx.play('enchant'); Game.achieve('enchanter'); UI.toast(T('enchant_done').replace('{t}', itemName(it.name)).replace('{e}', T('en_' + k) + ' ' + ROMAN[lv]), 'goal'); this.openEnchant(); };
+      o.append(b);
+    });
   },
 
   // ---------- Inventory ----------
@@ -56,6 +83,7 @@ const UI = {
     $('#i-tabs').hidden = !c || !!box; if (c) this.tabs();
     $('#i-grid').hidden = !c; $('#i-craft').hidden = c; $('#i-pack').hidden = c; this.find(''); $('#i-body').scrollTop = 0;
     for (const [id, list] of [['#i-pack', G.pack], ['#i-hot', G.hot]]) { $(id).textContent = ''; list.forEach((s, i) => { const e = this.slot(s); this.wire(e, list, i); $(id).append(e); }); }
+    const ar = $('#i-armor'); ar.textContent = ''; ar.hidden = c || !!box; if (!ar.hidden) { G.armor.forEach((s, i) => { const e = this.slot(s); e.classList.add('aslot'); e.style.setProperty('--ghost', `url(${Tex.icon('iron_' + ARMOR_PARTS[i][0])})`); this.wire(e, G.armor, i, false, 'slot_' + ARMOR_PARTS[i][0]); ar.append(e); }); const d = document.createElement('b'); d.id = 'i-def'; ar.append(d); }
     this.refresh();
   },
   openBox(box) {
@@ -94,9 +122,10 @@ const UI = {
     const box = $('#i-craft'); box.textContent = '';
     for (const r of RECIPES) if (ok(ITEM[r.out]) && modOn(ITEM[r.out]) && techOk(ITEM[r.out])) {
       const e = document.createElement('button'); e.type = 'button'; e.recipe = r; e.append(this.slot({ k: r.out, n: r.n }, 'div')); const n = document.createElement('span'); n.textContent = itemName(ITEM[r.out].name); e.append(n);
-      for (const [k, c] of r.need) { const m = document.createElement('em'), i = new Image(); i.src = Tex.icon(k); i.alt = itemName(ITEM[k].name); i.title = i.alt; m.append(i, '×' + c); e.append(m); }
-      this.tip(e, () => null, () => T('needs') + ': ' + r.need.map(([k, c]) => c + ' ' + itemName(ITEM[k].name)).join(', '));
-      e.onclick = ev => { if (!Inv.craft(r)) return Sfx.play('no'); Sfx.play('craft'); this.refresh(ev); }; box.append(e);
+      e.ems = r.need.map(([k, c]) => { const m = document.createElement('em'), i = new Image(), b = document.createElement('b'); i.src = Tex.icon(k); i.alt = itemName(ITEM[k].name); i.title = i.alt; m.append(i, b); e.append(m); return [b, k, c]; });
+      this.tip(e, () => null, () => { const p = Inv.plan(r), pre = p && p.slice(0, -1).map(([q, t]) => t * q.n + ' ' + itemName(ITEM[q.out].name)); return (pre?.length ? T('craft_chain') + ': ' + pre.join(', ') + ' · ' : '') + T('craft_hint'); });
+      const go = (ev, times) => { let made = 0; while (made < times && Inv.craftChain(r)) made++; if (!made) return Sfx.play('no'); Sfx.play('craft'); this.refresh(ev); }; // click 1, right click 5, shift as many as you can
+      e.onclick = ev => go(ev, ev.shiftKey ? Math.max(1, Math.floor(maxOf(r.out) / r.n)) : 1); e.oncontextmenu = ev => { ev.preventDefault(); go(ev, 5); }; box.append(e);
     }
     this.refresh();
   },
@@ -115,14 +144,18 @@ const UI = {
     if (rec.best != null) lines.push(`${T('gm_best')}: ${Mini.clock(rec.best)}`); $('#r-info').textContent = lines.join('  ·  ');
     const next = GAMES[GAMES.indexOf(GAME[q.id]) + 1]; this.nextGame = next && next.kind === q.kind && Mini.open(next) ? next.id : null; $('#r-next').hidden = !this.nextGame; $('#r-again').focus();
   },
-  tip(e, s, text) { const f = () => { const v = s(); $('#i-tip').textContent = text ? text() : v ? itemName(ITEM[v.k].name) : ''; }; e.addEventListener('pointerenter', f); e.addEventListener('focus', f); },
+  tip(e, s, text) { const f = () => { const v = s(), it = v && ITEM[v.k]; $('#i-tip').textContent = text ? text() : v ? itemName(it.name) + (it.dur && G.meta.mode === 'survival' ? ` · ${T('durability')} ${it.dur - (v.d || 0)}/${it.dur}` : '') + (v.en ? ' · ' + enchText(v.en) : '') : ''; }; e.addEventListener('pointerenter', f); e.addEventListener('focus', f); },
   wire(e, list, i, out = false, label = '') { // left: pick up, drop or merge. right: half or one. shift: send to the other bag
     this.tip(e, () => list[i], label && (() => list[i] ? itemName(ITEM[list[i].k].name) : T(label))); const boxed = this.box && list === this.box.s;
     const act = (right, shift, ev) => {
-      const s = list[i], h = this.held;
+      const s = list[i], h = this.held; if (list === G.armor) { if (h && ITEM[h.k].part !== i) return; right = false; } // each armor slot takes only its own piece
+      if (shift && s && !this.box && !this.creative && list !== G.armor && ITEM[s.k].part !== undefined && !G.armor[ITEM[s.k].part]) { G.armor[ITEM[s.k].part] = s; list[i] = null; Sfx.play('equip'); return this.refresh(ev); }
       if (shift && s) {
-        if (this.box) { const left = boxed ? Inv.add(s.k, s.n) : this.store(s); list[i] = left ? { k: s.k, n: left } : this.creative && !boxed ? s : null; }
-        else { list[i] = null; if (!this.creative) { const other = list === G.hot ? G.pack : G.hot, left = Inv.add(s.k, s.n, [other]); if (left) list[i] = { k: s.k, n: left }; } }
+        if (this.box) { const left = boxed ? Inv.add(s.k, s.n, undefined, s) : this.store(s); list[i] = left ? { ...s, n: left } : this.creative && !boxed ? s : null; }
+        else { list[i] = null; if (!this.creative) { const other = list === G.hot ? G.pack : G.hot, left = Inv.add(s.k, s.n, [other], s); if (left) list[i] = { ...s, n: left }; } }
+      }
+      else if (h && s && !this.creative && ITEM[s.k].fix === h.k && s.d > 0) { // repair: drop the tool's material on it
+        s.d = Math.max(0, s.d - Math.ceil(ITEM[s.k].dur / 4)); if (!--h.n) this.held = null; if (!s.d) delete s.d; Sfx.play('craft'); UI.toast(T('repaired') + ': ' + itemName(ITEM[s.k].name));
       }
       else if (out) { if (!s) return; if (!h) { this.held = s; list[i] = null; } else if (!this.creative && h.k === s.k && h.n + s.n <= maxOf(s.k)) { h.n += s.n; list[i] = null; } else return; if (s.k === 'iron_ingot') Game.achieve('iron_age'); }
       else if (this.creative && right && h) { // a copy goes down, the held stack stays in hand
@@ -139,13 +172,17 @@ const UI = {
     e.onclick = ev => act(false, ev.shiftKey, ev); e.oncontextmenu = ev => { ev.preventDefault(); act(true, false, ev); };
   },
   store(s) { // shift-click into the open chest or furnace, returns what is left
-    const b = this.box, n = s.n || maxOf(s.k), i = SMELT[s.k] ? 0 : 1; if (b.t === 'chest' || b.t === 'machine') return Tech.fit(b, s.k, n); if (!SMELT[s.k] && !FUEL[s.k]) return n;
+    const b = this.box, n = s.n || maxOf(s.k), i = SMELT[s.k] ? 0 : 1; if (b.t === 'chest' || b.t === 'machine') return Tech.fit(b, s.k, n, s); if (!SMELT[s.k] && !FUEL[s.k]) return n;
     const q = b.s[i]; if (q && q.k !== s.k) return n; const t = Math.min(n, maxOf(s.k) - (q ? q.n : 0)); if (t <= 0) return n; b.s[i] = { k: s.k, n: (q ? q.n : 0) + t }; return n - t;
   },
   refresh(ev) {
     if (this.cur !== 'inventory') return;
-    [...$('#i-hot').children].forEach((e, i) => this.fillSlot(e, G.hot[i])); [...$('#i-pack').children].forEach((e, i) => this.fillSlot(e, G.pack[i]));
-    if (this.box) this.boxHud(); if (!this.creative) for (const e of $('#i-craft').children) e.classList.toggle('no', !Inv.can(e.recipe));
+    [...$('#i-hot').children].forEach((e, i) => this.fillSlot(e, G.hot[i])); [...$('#i-pack').children].forEach((e, i) => this.fillSlot(e, G.pack[i])); [...$('#i-armor').children].forEach((e, i) => { if (i < 4) this.fillSlot(e, G.armor[i]); }); if ($('#i-def')) $('#i-def').textContent = `${T('armor')}: ${armorPts()}`;
+    if (this.box) this.boxHud(); if (!this.creative) for (const e of $('#i-craft').children) { // have/need on each part, and whether it can be made at all
+      const can = Inv.can(e.recipe), plan = can || !!Inv.plan(e.recipe); e.classList.toggle('no', !plan); e.classList.toggle('chain', plan && !can); e.hidden = this.onlyCan && !plan;
+      for (const [b, k, c] of e.ems) { const n = Inv.count(k); b.textContent = `${Math.min(n, 999)}/${c}`; b.className = n >= c ? 'ok' : 'miss'; }
+    }
+    $('#i-can').hidden = this.creative || !!this.box; $('#i-can').textContent = T('only_can'); $('#i-can').classList.toggle('on', !!this.onlyCan);
     const h = $('#held'); h.hidden = !this.held; h.textContent = ''; if (this.held) h.append(this.slot(this.held, 'div')); if (ev && ev.clientX) this.drag(ev);
   },
   drag(e) { const h = $('#held'); h.style.left = e.clientX + 'px'; h.style.top = e.clientY + 'px'; },
@@ -245,14 +282,14 @@ const UI = {
     $('#create form').onsubmit = e => { e.preventDefault(); const s = $('#c-seed').value.trim(); Game.create($('#c-name').value.trim() || T('default_world'), s ? hashSeed(s) : Math.random() * 2147483647 | 0, this.make.mode, this.make.type, this.make.biome, [...this.make.mods]); };
     $('#bk-prev').onclick = () => { this.bk.page--; Sfx.play('click'); this.bookPage(); }; $('#bk-next').onclick = () => { this.bk.page++; Sfx.play('click'); this.bookPage(); };
     $('#bk-add').onclick = () => { const t = this.bk.s.t; t.splice(this.bk.page + 1, 0, ''); this.bk.page++; Sfx.play('click'); this.bookPage(); $('#bk-text').focus(); };
-    $('#bk-text').oninput = () => { this.bk.s.t[this.bk.page] = $('#bk-text').value; }; $('#bk-title').oninput = () => { this.bk.s.ti = $('#bk-title').value.trim(); this.seen.item = null; }; on('#bk-close', () => Game.resume());
+    $('#bk-text').oninput = () => { this.bk.s.t[this.bk.page] = $('#bk-text').value; }; $('#bk-title').oninput = () => { this.bk.s.ti = $('#bk-title').value.trim(); this.seen.item = null; }; on('#bk-close', () => Game.resume()); on('#d-go', () => Game.revive()); on('#mv-close', () => Game.resume()); on('#en-close', () => Game.resume());
     for (const b of document.querySelectorAll('#m-tabs button')) b.onclick = () => { this.mtab = b.dataset.tab; Sfx.play('click'); this.market(); }; on('#m-close', () => Game.resume());
     on('#o-copy', () => this.copyLink()); on('#o-save', () => this.backup()); on('#o-back', () => this.show('worlds')); on('#o-del', () => { $('#delname').textContent = this.victim.name; this.show('confirm'); $('#d-no').focus(); }); $('#o-link').onfocus = e => e.target.select();
     on('#w-load', () => $('#w-file').click()); $('#w-file').onchange = e => { this.load(e.target.files[0]); e.target.value = ''; };
     on('#d-no', () => this.show('worlds')); on('#d-yes', async () => { try { await Store.remove(this.victim.id); } catch { this.toast(T('save_failed'), 'bad'); } this.show('worlds'); });
     const skin = d => { v.skin = (v.skin + d + SKINS.length) % SKINS.length; Settings.save(); $('#k-name').textContent = SKINS[v.skin].name; }; on('#k-prev', () => skin(-1)); on('#k-next', () => skin(1));
     on('#p-go', () => Game.resume()); on('#p-quit', () => Game.quit()); on('#i-close', () => Game.resume()); on('#l-reload', () => location.reload()); on('#grab', () => Game.grab());
-    $('#i-find').oninput = e => this.find(e.target.value);
+    $('#i-can').onclick = () => { this.onlyCan = !this.onlyCan; Sfx.play('click'); this.refresh(); }; $('#i-find').oninput = e => this.find(e.target.value);
     $('#inventory').addEventListener('contextmenu', e => { if (e.target.id !== 'inventory' || !this.held) return; e.preventDefault(); if (this.creative) return; Game.throwItem(this.held.k, 1); if (!--this.held.n) this.held = null; Sfx.play('pop'); this.refresh(e); }); // right click outside throws one
     $('#inventory').addEventListener('pointermove', e => this.drag(e)); $('#inventory').addEventListener('click', e => { if (e.target.id === 'inventory' && this.held) { if (!this.creative) Game.throwItem(this.held.k, this.held.n); this.held = null; Sfx.play('pop'); this.refresh(); } }); // clicking outside throws the stack on the ground
     $('#sign form').onsubmit = e => { e.preventDefault(); Game.closeSign(); };
@@ -263,13 +300,13 @@ const UI = {
 // ---------- Item bags ----------
 const Inv = {
   bags: () => [G.hot, G.pack],
-  add(k, n = 1, bags = this.bags()) { // returns what did not fit
+  add(k, n = 1, bags = this.bags(), x = null) { // returns what did not fit
     if (G.meta.mode === 'creative') { if (!G.hot.some(s => s && s.k === k)) { const i = G.hot.indexOf(null); if (i >= 0) G.hot[i] = { k }; } return 0; }
-    return this.put(k, n, bags);
+    return this.put(k, n, bags, x);
   },
-  put(k, n, bags) {
-    const M = maxOf(k); for (const b of bags) for (const s of b) if (n && s && s.k === k && s.n < M) { const t = Math.min(M - s.n, n); s.n += t; n -= t; }
-    for (const b of bags) for (let i = 0; i < b.length && n; i++) if (!b[i]) { const t = Math.min(M, n); b[i] = { k, n: t }; n -= t; }
+  put(k, n, bags, x = null) { // x: the stack these came from, its wear or pages stay with the new stack
+    const M = maxOf(k), extra = x ? stackExtra(x) : {}; for (const b of bags) for (const s of b) if (n && s && s.k === k && s.n < M) { const t = Math.min(M - s.n, n); s.n += t; n -= t; }
+    for (const b of bags) for (let i = 0; i < b.length && n; i++) if (!b[i]) { const t = Math.min(M, n); b[i] = { k, n: t, ...extra }; n -= t; }
     return n;
   },
   room(k) { return G.meta.mode === 'creative' || this.bags().flat().some(s => !s || (s.k === k && s.n < maxOf(k))); },
@@ -279,7 +316,56 @@ const Inv = {
   craft(r) {
     if (!this.can(r)) return false;
     const room = this.bags().flat().some(s => !s || (s.k === r.out && s.n + r.n <= maxOf(r.out))) || r.need.some(([k, n]) => this.bags().flat().some(s => s && s.k === k && s.n <= n)); if (!room) return false;
-    for (const [k, n] of r.need) this.take(k, n); const left = this.add(r.out, r.n); if (left) Game.throwItem(r.out, left); return true;
+    for (const [k, n] of r.need) this.take(k, n); const left = this.add(r.out, r.n); if (left) Game.throwItem(r.out, left); Game.crafted(r.out); return true;
   },
+  // every craft needed to make r once, making missing parts from what you have on the way (null if it cannot be done)
+  plan(r) {
+    const have = new Map(), steps = []; for (const s of this.bags().flat()) if (s) have.set(s.k, (have.get(s.k) || 0) + (s.n || 1));
+    const make = (r, times, depth, path) => {
+      for (let round = 0; round < 4 && r.need.some(([k, n]) => (have.get(k) || 0) < n * times); round++) for (const [k, n] of r.need) { // again until every part is there: making one part can use up another
+        const need = n * times - (have.get(k) || 0); if (need <= 0) continue; if (depth >= 3) return false; let ok = false;
+        for (const q of RECIPES) { if (q.out !== k || path.has(k) || !modOn(ITEM[q.out]) || !techOk(ITEM[q.out]) || q.need.some(([x]) => path.has(x))) continue;
+          const snap = new Map(have), len = steps.length; if (make(q, Math.ceil(need / q.n), depth + 1, new Set([...path, k]))) { ok = true; break; } have.clear(); snap.forEach((v, key) => have.set(key, v)); steps.length = len; }
+        if (!ok) return false;
+      }
+      if (r.need.some(([k, n]) => (have.get(k) || 0) < n * times)) return false;
+      for (const [k, n] of r.need) have.set(k, have.get(k) - n * times); have.set(r.out, (have.get(r.out) || 0) + r.n * times); steps.push([r, times]); return true;
+    };
+    return make(r, 1, 0, new Set([r.out])) ? steps : null;
+  },
+  craftChain(r) { const p = this.plan(r); if (!p) return false; for (const [q, t] of p) for (let i = 0; i < t; i++) if (!this.craft(q)) return false; return true; },
   useOne() { const s = G.hot[G.slot]; if (s && G.meta.mode === 'survival' && !--s.n) G.hot[G.slot] = null; }
 };
+
+const enchText = en => Object.entries(en).map(([k, l]) => T('en_' + k) + ' ' + ROMAN[l]).join(', ');
+const MAP_MARKS = { village: '#e0a050', house: '#c98a4a', well: '#6ab0ff', mine: '#8a8a8a', dungeon: '#6a4aa0', temple: '#f0d070', tower: '#ff7060', fort: '#d03030', pyramid: '#f5c040', pagoda: '#ff5fa0', ship: '#40d0c0' };
+// Explorer maps: the land seen from above, drawn straight from the world generator, with structures marked
+const Maps = {
+  N: 128, S: 2, cache: new Map(),
+  BIOME: { ocean: [60, 96, 180], beach: [226, 212, 150], desert: [232, 206, 130], plains: [120, 178, 80], forest: [70, 132, 56], taiga: [64, 110, 80], snow: [236, 240, 246], mountain: [140, 140, 140], swamp: [84, 110, 70], savanna: [176, 170, 90], jungle: [50, 150, 50], cherry: [236, 160, 196], crystal: [170, 130, 230], mesa: [196, 110, 60], volcanic: [70, 60, 60], bamboo: [120, 190, 70], autumn: [210, 120, 50], glacier: [190, 220, 240], canyon: [190, 120, 80] },
+  get(s) {
+    const [cx, cz] = s.mp || [Math.round(G.p.x), Math.round(G.p.z)], key = G.meta.id + ':' + cx + ',' + cz; let m = this.cache.get(key); if (m) return m;
+    const N = this.N, S = this.S, w = G.w, x0 = cx - N * S / 2, z0 = cz - N * S / 2, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d'), img = g.createImageData(N, N), H = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = w.column(x0 + i * S, z0 + j * S), h = c.lo !== undefined && c.biome === 'beach' && w.type === 'floating' ? -1 : c.h; H[j * N + i] = h;
+      let col = h < 0 ? [24, 20, 40] : h < WATER_Y ? [40, 80, 170].map(v => v * clamp(1 - (WATER_Y - h) / 30, .45, 1) + 20) : (this.BIOME[c.biome] || [120, 170, 90]);
+      if (h >= WATER_Y && j) { const d = h - H[(j - 1) * N + i]; col = col.map(v => v * clamp(1 + d * .08, .75, 1.2)); }
+      img.data.set([...col.map(v => clamp(v, 0, 255)), 255], (j * N + i) * 4);
+    }
+    g.putImageData(img, 0, 0); const marks = [];
+    const cols = (ax, az) => () => { const h = new Uint8Array(256), bio = []; for (let q = 0; q < 256; q++) { const c = w.column(ax * 16 + (q & 15), az * 16 + (q >> 4)); h[q] = c.h; bio[q] = c.biome; } return { H: h, bio }; };
+    if (w.type !== 'flat') for (let ax = Math.floor(x0 / 16); ax <= Math.floor((x0 + N * S) / 16); ax++) for (let az = Math.floor(z0 / 16); az <= Math.floor((z0 + N * S) / 16); az++) { const p = w.plan(ax, az, cols(ax, az)); if (p) marks.push({ kind: p.kind, x: ax * 16 + p.x, z: az * 16 + p.z }); }
+    m = { cv, marks, x0, z0 }; this.cache.set(key, m); if (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value); return m;
+  },
+  paint(el, s, k) { // k: how many screen pixels per map pixel
+    const m = this.get(s), g = el.getContext('2d'), N = this.N, S = this.S, Z = el.width / N, at = (x, z) => [(x - m.x0) / S * Z, (z - m.z0) / S * Z], p = G.p;
+    g.imageSmoothingEnabled = false; g.drawImage(m.cv, 0, 0, el.width, el.height);
+    const dot = (x, z, c, r) => { const [a, b] = at(x, z); if (a < 0 || b < 0 || a > el.width || b > el.height) return; g.fillStyle = '#000'; g.fillRect(a - r - 1, b - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = c; g.fillRect(a - r, b - r, r * 2, r * 2); };
+    for (const q of m.marks) dot(q.x, q.z, MAP_MARKS[q.kind] || '#f0f', 1.6 * k + 1);
+    if (G.spawn) dot(G.spawn[0], G.spawn[2], '#ffd84a', 1.3 * k + 1); if (G.meta.bed) dot(G.meta.bed[0], G.meta.bed[2], '#e04848', 1.3 * k + 1); if (G.meta.grave) dot(G.meta.grave[0], G.meta.grave[2], '#9a9aa6', 1.3 * k + 1);
+    let [a, b] = at(p.x, p.z); const out = a < 0 || b < 0 || a > el.width || b > el.height; a = clamp(a, 4, el.width - 4); b = clamp(b, 4, el.height - 4);
+    g.save(); g.translate(a, b); g.rotate(p.yaw); const r = (out ? 2 : 4) * Math.max(1, k * .8); g.beginPath(); g.moveTo(0, -r * 1.6); g.lineTo(r, r); g.lineTo(-r, r); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#000'; g.stroke(); g.restore();
+  }
+};
+const armorPts = () => G.armor ? G.armor.reduce((a, s) => a + (s ? ITEM[s.k].armor || 0 : 0), 0) : 0;

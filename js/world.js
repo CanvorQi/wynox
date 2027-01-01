@@ -42,11 +42,11 @@ class Noise {
 
 // biome -> [tree, tree chance, [ground plant, chance]...]
 const DECOR = {
-  plains: ['oak', 0.005, ['tall_grass', 0.3], ['flower_yellow', 0.03], ['flower_blue', 0.02]],
-  forest: ['oak', 0.05, ['tall_grass', 0.25], ['mushroom', 0.01], ['flower_purple', 0.01]],
+  plains: ['oak', 0.005, ['tall_grass', 0.3], ['flower_yellow', 0.03], ['flower_blue', 0.02], ['pumpkin', 0.0015]],
+  forest: ['oak', 0.05, ['tall_grass', 0.25], ['mushroom', 0.01], ['flower_purple', 0.01], ['berry_bush', 0.012], ['pumpkin', 0.002]],
   swamp: ['oak', 0.03, ['tall_grass', 0.3], ['mushroom', 0.06]],
   savanna: ['acacia', 0.008, ['tall_grass', 0.2], ['dead_bush', 0.01]],
-  taiga: ['spruce', 0.045, ['tall_grass', 0.15], ['mushroom', 0.02]],
+  taiga: ['spruce', 0.045, ['tall_grass', 0.15], ['mushroom', 0.02], ['berry_bush', 0.02]],
   snow: ['spruce', 0.01],
   crystal: ['crystal', 0.035, ['mushroom', 0.04], ['crystal', 0.012], ['flower_purple', 0.03]],
   cherry: ['cherry', 0.035, ['pink_petals', 0.2], ['tall_grass', 0.15], ['flower_purple', 0.02], ['flower_yellow', 0.02]],
@@ -54,7 +54,7 @@ const DECOR = {
   canyon: [null, 0, ['dead_bush', 0.02], ['cactus', 0.003]],
   volcanic: [null, 0, ['obsidian', 0.012], ['dead_bush', 0.01]],
   bamboo: [null, 0, ['bamboo', 0.16], ['tall_grass', 0.25], ['flower_yellow', 0.01]],
-  autumn: ['autumn', 0.05, ['fallen_leaves', 0.18], ['tall_grass', 0.15], ['mushroom', 0.02]],
+  autumn: ['autumn', 0.05, ['fallen_leaves', 0.18], ['tall_grass', 0.15], ['mushroom', 0.02], ['berry_bush', 0.012], ['pumpkin', 0.004]],
   glacier: [null, 0, ['packed_ice', 0.012]]
 };
 const TALL = { cactus: [1, 3], obsidian: [1, 3], bamboo: [3, 8], packed_ice: [3, 9] }; // plants that stack: [min, extra]
@@ -136,7 +136,7 @@ const STRUCTURES = (() => {
   const village = [];
   box(village, -7, 7, 0, 0, -7, 7, I.grass); box(village, -7, 7, 1, 7, -7, 7, 0); box(village, -1, 1, 0, 0, -7, 7, I.gravel); box(village, -7, 7, 0, 0, -1, 1, I.gravel);
   village.push(...turned(house, -4, 4), ...turned(house, 4, 4), ...turned(house, -4, -4, true));
-  box(village, 2, 6, 0, 0, -6, -2, I.farmland_wet); for (let x = 2; x <= 6; x++) for (let z = -6; z <= -2; z++) if (x !== 4 || z !== -4) village.push([x, 1, z, mk((x + z) % 3 ? I.wheat_crop : I.carrot_crop, 2 + ((x * z) & 1))]);
+  box(village, 2, 6, 0, 0, -6, -2, I.farmland_wet); for (let x = 2; x <= 6; x++) for (let z = -6; z <= -2; z++) if (x !== 4 || z !== -4) village.push([x, 1, z, mk([I.wheat_crop, I.carrot_crop, I.potato_crop, I.tomato_crop, I.wheat_crop][(x * 3 + z + 20) % 5], 2 + ((x * z) & 1))]);
   village.push([4, 0, -4, I.water], ...well);
   for (const [x, z] of [[2, 2], [-2, 2], [2, -2], [-2, -2]]) village.push([x, 1, z, I.fence], [x, 2, z, I.fence], [x, 3, z, I.lantern]);
   // Volcano fortress: basalt walls, obsidian towers, a magma pool and a dark keep with treasure
@@ -235,7 +235,7 @@ class World {
       c.b[i] = v; if (v && y > c.top) c.top = y;
       const k = ckey(c.cx, c.cz); let e = this.edits.get(k); if (!e) this.edits.set(k, e = new Map());
       e.set(i, v); this.unsaved.add(k); this.onDirty(x, y, z);
-      if (blk(v).stages) this.crops.add(pack(x, y, z));
+      if (blk(v).stages || blk(v).hive) this.crops.add(pack(x, y, z));
       this.heat(v, x, y, z);
       if (wake) {
         if (v === ID.water) this.flow.add(pack(x, y, z));
@@ -317,20 +317,20 @@ class World {
       const dry = flat || h >= WATER_Y, d = DECOR[biome];
       if (dry && d) {
         if (d[0] && !flat && x > 1 && x < 14 && z > 1 && z < 14 && r() < d[1]) trees.push([x, h + 1, z, d[0]]);
-        else for (const [k, p] of d.slice(2)) if (r() < p * (flat ? 0.3 : 1)) { const n = TALL[k] ? TALL[k][0] + (r() * TALL[k][1] | 0) : 1; for (let y = 1; y <= n; y++) add(x, h + y, z, ID[k]); break; }
+        else for (const [k, p] of d.slice(2)) if (r() < p * (flat ? 0.3 : 1)) { const n = TALL[k] ? TALL[k][0] + (r() * TALL[k][1] | 0) : 1; for (let y = 1; y <= n; y++) add(x, h + y, z, k === 'berry_bush' ? mk(ID[k], 3) : ID[k]); break; }
       }
       if (dry && LAND_MOBS[biome] && r() < (flat ? 0.001 : 0.004)) mob(LAND_MOBS[biome][r() * LAND_MOBS[biome].length | 0], x, h + 1, z);
     }
     const plan = flat ? null : this.plan(cx, cz, () => ({ H, bio })), claimed = plan ? this.structure(b, plan, H) : new Set();
     if (plan?.kind === 'village') for (const [dx, dz] of [[0, -3], [3, 0], [-3, 0], [0, 4]]) { const m = mob('villager', plan.x + dx, plan.y + 1, plan.z + dz); m.job = plan.r() * VILLAGER_JOBS.length | 0; }
-    if (claimed.size) for (let i = 0; i < b.length; i++) if (blk(b[i]).stages) this.crops.add(pack(X + (i & 15), i >> 8, Z + (i >> 4 & 15))); // village fields keep growing
+    if (claimed.size) for (let i = 0; i < b.length; i++) if (blk(b[i]).stages && !blk(b[i]).bush) this.crops.add(pack(X + (i & 15), i >> 8, Z + (i >> 4 & 15))); // village fields keep growing
     for (const [x, y, z, kind] of trees) {
       if (!OPAQUE[b[at(x, y - 1, z)] & 255] || claimed.has(z << 4 | x)) continue; // the ground was replaced by a structure
       const t = treeCells(kind, r);
       for (let i = 0; i < t.h; i++) b[at(x, y + i, z)] = t.log;
       for (const [dx, dy, dz, v] of t.leaves) add(x + dx, y + dy, z + dz, v || t.leaf);
     }
-    const e = this.edits.get(ckey(cx, cz)); if (e) for (const [i, v] of e) { b[i] = v; const q = [X + (i & 15), i >> 8, Z + (i >> 4 & 15)]; if (blk(v).stages) this.crops.add(pack(...q)); this.heat(v, ...q); }
+    const e = this.edits.get(ckey(cx, cz)); if (e) for (const [i, v] of e) { b[i] = v; const q = [X + (i & 15), i >> 8, Z + (i >> 4 & 15)]; if (blk(v).stages || blk(v).hive) this.crops.add(pack(...q)); this.heat(v, ...q); }
     for (let i = b.length - 1; i >= 0; i--) if (b[i]) { c.top = i >> 8; break; }
     this.chunks.set(ckey(cx, cz), c);
     const crowded = m => m.type !== 'villager' && this.mobs.filter(o => Math.abs(o.x - m.x) < 64 && Math.abs(o.z - m.z) < 64).length >= 60; // the limit counts only animals nearby, villagers always come

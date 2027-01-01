@@ -116,8 +116,8 @@ const Tech = {
   insert(x, y, z, k, n) {
     const c = G.w.get(x, y, z), b = blk(c); if (c <= 0 || !b.box) return n; return this.fit(Game.boxAt(x, y, z, c), k, n);
   },
-  fit(box, k, n) { // which slot of a box an item goes in
-    if (box.t === 'chest') return Inv.put(k, n, [box.s]); const m = box.m;
+  fit(box, k, n, x = null) { // which slot of a box an item goes in; x is the stack it came from, so wear and pages travel with it
+    if (box.t === 'chest') return Inv.put(k, n, [box.s], x); const m = box.m;
     if (k === 'speed_module' && UPGRADE_SLOT[m] !== undefined) { const u = UPGRADE_SLOT[m], s = box.s[u]; if (s && s.k !== k) return n; const t = Math.min(n, 4 - (s ? s.n : 0)); if (t <= 0) return n; box.s[u] = { k, n: (s ? s.n : 0) + t }; return n - t; }
     if (m === 'assembler') { const R = box.r && RECIPES.find(r => r.out === box.r); if (!R || !R.need.some(([q]) => q === k)) return n; const ins = box.s.slice(0, 9), left = Inv.put(k, n, [ins]); ins.forEach((s, i) => { box.s[i] = s; }); return left; }
     const i = m === 'generator' ? (FUEL[k] ? 1 : -1) : ['grinder', 'mill', 'press', 'efurnace'].includes(m) ? (this.recipe(m, k) ? 0 : -1) : m ? -1 : box.t === 'furnace' ? (SMELT[k] ? 0 : FUEL[k] ? 1 : -1) : -1;
@@ -157,7 +157,7 @@ const Econ = {
     log: 1, spruce_log: 1, acacia_log: 1, cherry_log: 1.2, crystal_log: 2, bamboo: .3, cactus: .5, crystal: 6, coal: 2, iron_ore: 4, gold_ore: 8, diamond: 40, red_dust: 2, flint: 1,
     wheat: 1, wheat_seeds: .2, carrot: 1.2, apple: 1.5, egg: 1, raw_fish: 2, raw_meat: 2.5, white_wool: 2, red_wool: 2.2, blue_wool: 2.2, green_wool: 2.2, purple_wool: 2.2, yellow_wool: 2.2,
     mushroom: 1, flower_yellow: .5, flower_blue: .5, flower_purple: .5, kelp: .3, seagrass: .2, coral_red: 1, coral_yellow: 1, coral_purple: 1, lily_pad: .5, pink_petals: .3, dead_bush: .1, fallen_leaves: .1,
-    copper_ore: 3, tin_ore: 3.5, bauxite_ore: 4, lithium: 10 },
+    copper_ore: 3, tin_ore: 3.5, bauxite_ore: 4, lithium: 10, potato: .8, tomato: 1, corn: 1, pumpkin: 2, berries: .6, honeycomb: 3, feather: .5, string: .6, leather: 1.5, raw_chicken: 2, raw_mutton: 2.5, raw_rabbit: 2, raw_venison: 3, raw_duck: 2, raw_crab: 2.5 },
   values() {
     if (this.v) return this.v; const v = { ...this.base }, fixed = new Set(Object.keys(v));
     const undo = r => r.n > 1 && r.need.length === 1 && RECIPES.some(q => q.out === r.need[0][0] && q.need.some(([k]) => k === r.out)); // 1 block back to 9 ingots adds no value

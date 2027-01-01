@@ -257,6 +257,59 @@ const Tex = {
     D.red_dust = art(3, 4, ['..a...a...', '.aba.aba..', '..a..bab..', '...a.aba.a', '..aba.a.ab', '...a...aba', '.a.....a..'], { a: [200, 30, 30], b: [255, 90, 80] });
     const meat = c => art(3, 3, ['...aaaa...', '..abbbba..', '.abbwbbba.', 'abbbbbbbbc', 'abbbbbbbcc', '.cbbbbbcc.', '..cccccw..', '.......ww.', '........ww'], { a: tone(c, 1.2), b: c, c: tone(c, .7), w: [240, 232, 220] });
     D.raw_meat = meat([214, 84, 84]); D.cooked_meat = meat([156, 92, 50]);
+    // Food
+    const leg = c => art(3, 3, ['....aaa...', '...abbba..', '..abbbbba.', '..abbbbbc.', '...bbbbcc.', '...cbbcc..', '....cww...', '.....ww...', '....w..w..'], { a: tone(c, 1.2), b: c, c: tone(c, .7), w: [240, 232, 220] });
+    D.raw_chicken = leg([236, 170, 150]); D.cooked_chicken = leg([200, 130, 60]); D.raw_duck = leg([220, 140, 130]); D.cooked_duck = leg([178, 104, 48]);
+    D.raw_mutton = meat([226, 110, 110]); D.cooked_mutton = meat([150, 84, 48]); D.raw_rabbit = meat([230, 150, 140]); D.cooked_rabbit = meat([180, 110, 60]); D.raw_venison = meat([176, 56, 60]); D.cooked_venison = meat([120, 70, 40]);
+    const claw = c => art(3, 3, ['.a......a.', 'aa......aa', '.a.bbbb.a.', '..bbbbbb..', '.bbwbbwbb.', '.bbbbbbbb.', '..cbbbbc..', '.c.c..c.c.'], { a: tone(c, .85), b: c, c: tone(c, .7), w: [30, 30, 30] });
+    D.raw_crab = claw([228, 110, 80]); D.cooked_crab = claw([238, 86, 50]);
+    const spud = (c, d) => art(3, 4, ['...aaaa...', '..abbbba..', '.abbdbbba.', 'abbbbbbdbc', 'abdbbbbbcc', '.cbbbbbcc.', '..cccccc..'], { a: tone(c, 1.15), b: c, c: tone(c, .72), d });
+    D.potato = spud([196, 160, 96], [150, 116, 60]); D.baked_potato = spud([214, 160, 72], [250, 230, 150]);
+    D.tomato = art(3, 3, ['....gg....', '..g.gg.g..', '..aggga...', '.abbbbbba.', 'abwbbbbbbc', 'abbbbbbbbc', 'abbbbbbbbc', '.cbbbbbbc.', '..cccccc..'], { g: [70, 150, 60], a: [250, 110, 90], b: [220, 50, 40], c: [150, 30, 30], w: [255, 190, 180] });
+    const cob = c => art(3, 2, ['....gg....', '...gabg...', '..gabcbg..', '..gbcbag..', '..gabcbg..', '..gbcbag..', '..gabcbg..', '...gbag...', '...g..g...', '..g....g..'], { g: [90, 160, 60], a: tone(c, 1.15), b: c, c: tone(c, .8) });
+    D.corn = cob([246, 206, 70]); D.grilled_corn = cob([214, 150, 50]);
+    D.pumpkin_seeds = art(4, 5, ['.a...a..', 'aab.aab.', '.b...b..', '...a...a', '..aab.aa', '...b...b'], { a: [240, 226, 180], b: [190, 170, 120] });
+    D.berries = art(3, 4, ['....g.....', '...g.g....', '..aa.aa...', '.abbaabb..', '.bbcbbbc..', '..cc.aa...', '....abba..', '....bbbc..', '.....cc...'], { g: [70, 140, 60], a: [236, 80, 90], b: [190, 30, 50], c: [120, 20, 40] });
+    const bowl = f => art(2, 4, ['...ffff.....', '.ffgfffgf...', 'afffffgffa..', 'aaaaaaaaaaa.', 'abbbbbbbbba.', '.abbbbbbba..', '..abbbbba...', '...ccccc....'], { a: [150, 100, 56], b: [190, 136, 80], c: [110, 72, 40], f, g: tone(f, 1.3) });
+    D.bowl = art(2, 5, ['a.........a.', 'abbbbbbbbba.', '.abbbbbbba..', '..abbbbba...', '...ccccc....'], { a: [150, 100, 56], b: [190, 136, 80], c: [110, 72, 40] });
+    D.mushroom_stew = bowl([180, 130, 90]); D.fish_soup = bowl([220, 200, 150]); D.meat_stew = bowl([160, 80, 40]); D.salad = bowl([110, 190, 80]); D.honey_bowl = bowl([250, 190, 50]);
+    D.honeycomb = art(3, 3, ['..aaaa....', '.abbbba...', 'abcbbcba..', 'abbbbbbaa.', '.abcbbcbba', '..abbbbbba', '...abcbba.', '....aaaa..'], { a: [200, 140, 30], b: [250, 200, 60], c: [255, 236, 140] });
+    D.cookie = art(3, 3, ['...aaaa...', '.aabbbbaa.', '.abcbbbba.', 'abbbbcbbba', 'abbbbbbbba', 'abcbbbbcba', '.abbbbbba.', '.aabbbbaa.', '...aaaa...'], { a: [170, 110, 50], b: [214, 160, 90], c: [80, 46, 24] });
+    D.pumpkin_pie = art(2, 4, ['...aaaaaa...', '.aabbbbbbaa.', 'abbbcbbcbbba', 'abbbbbbbbbba', '.cccccccccc.', '..cccccccc..'], { a: [230, 180, 100], b: [230, 130, 40], c: [200, 150, 80] });
+    D.cake_icon = art(2, 3, ['..w.w.w.w...', '..r.r.r.r...', 'aaaaaaaaaaa.', 'abbbbbbbbba.', 'accccccccca.', 'abbbbbbbbba.', 'accccccccca.', 'aaaaaaaaaaa.'], { a: [240, 236, 228], b: [250, 250, 246], c: [200, 80, 90], w: [250, 220, 90], r: [240, 60, 60] });
+    D.string = art(3, 3, ['.....ww...', '....w..w..', '...w....w.', '..w.....w.', '.w.....w..', 'w.....w...', 'w....w....', '.w..w.....', '..ww......'], { w: [236, 236, 242] });
+    D.feather = art(5, 2, ['......aa', '.....abb', '....abba', '...abbba', '...abba.', '..abbba.', '..abba..', '.abba...', '.aba....', 'abb.....', 'ab......', 's.......'], { a: [196, 198, 210], b: [252, 252, 254], s: [150, 130, 110] });
+    D.bow = art(2, 2, ['.....wwwwws', '...ww....s.', '..w.....s..', '.w.....s...', '.d....s....', 'd....s.....', 'd...s......', 'w..s.......', 'w.s........', 'ws.........', 's..........'], { w: [150, 98, 50], d: [96, 60, 32], s: [230, 230, 236] });
+    D.arrow = art(2, 2, ['.........aa', '........aaa', '.......saa.', '......s....', '.....s.....', '....s......', '...s.......', 'f.s........', 'fsf........', 'sff........', '.f.........'], { a: [200, 204, 214], s: [150, 104, 60], f: [246, 246, 250] });
+    const paper = (x, y) => x < 2 || x > 13 || y < 2 || y > 13 ? null : x === 2 || x === 13 || y === 2 || y === 13 ? [170, 146, 100] : null;
+    D.map = outline(this.make((x, y) => paper(x, y) || (x > 2 && x < 13 && y > 2 && y < 13 ? tone([232, 220, 180], .96 + H(x, y, 71) * .08) : null)));
+    D.filled_map = outline(this.make((x, y) => { const e = paper(x, y); if (e || x < 2 || x > 13 || y < 2 || y > 13) return e; if ((x === 9 || x === 10) && (y === 6 || y === 7) || (x === 8 || x === 11) && (y === 5 || y === 8)) return [210, 40, 40]; const l = Math.sin(x * .7) + Math.cos(y * .6) + H(x, y, 72) * .6; return l > .9 ? [112, 164, 80] : l > .3 ? [214, 200, 150] : [82, 132, 206]; }));
+    D.enchant_top = this.make((x, y) => { const r = x > 3 && x < 12 && y > 4 && y < 11; return r ? (x === 7 || x === 8 ? [150, 100, 60] : [240, 230, 200]) : (x + y) % 5 === 0 && (x < 2 || y < 2 || x > 13 || y > 13) ? [250, 206, 74] : tone([160, 34, 44], .9 + H(x, y, 73) * .15); });
+    D.enchant_side = this.make((x, y) => y < 4 ? (y === 3 ? [110, 20, 30] : tone([160, 34, 44], .9 + H(x, y, 74) * .15)) : (H(x, y, 75) > .93 ? [180, 120, 255] : tone([40, 26, 62], .85 + H(x, y, 76) * .25)));
+    D.grave_side = this.make((x, y) => { const c = this.px('stone', x, y); return (x === 7 || x === 8) && y > 2 && y < 13 || (y === 6 || y === 7) && x > 4 && x < 11 ? tone(c, .45) : y < 2 ? tone(c, 1.12) : c; });
+    D.grave_top = this.make((x, y) => { const c = this.px('stone', x, y); return H(x, y, 77) > .8 ? [86, 120, 60] : tone(c, 1.05); });
+    D.leather = art(4, 4, ['.aaaaaa.', 'abbbbbba', 'abbcbbba', 'abbbbcba', 'abcbbbba', 'abbbbbba', '.abbbba.', '..aaaa..'], { a: [110, 62, 32], b: [160, 98, 54], c: [130, 78, 42] });
+    const PIECE = [['.aaaaaa.', 'abbbbbba', 'abaaaaba', 'ab....ba', 'ab....ba', 'aa....aa'], ['aa....aa', 'abb..bba', 'abbbbbba', '.abbbba.', '.abcbba.', '.abbbba.', '.abbbba.', '.aaaaaa.'], ['aaaaaaaa', 'abbbbbba', 'abb..bba', 'abb..bba', 'abb..bba', 'abb..bba', 'aaa..aaa'], ['.aa..aa.', '.ab..ba.', '.ab..ba.', 'aab..baa', 'abb..bba', 'aaa..aaa']];
+    for (const [mat, c] of [['leather', [160, 98, 54]], ['iron', [214, 216, 222]], ['bronze', [210, 140, 66]], ['steel', [128, 140, 156]], ['diamond', [96, 226, 226]]])
+      ARMOR_PARTS.forEach(([part], i) => { D[mat + '_' + part] = art(4, [5, 4, 4, 5][i], PIECE[i], { a: c.map(v => v * .62), b: c, c: c.map(v => Math.min(255, v * 1.25)) }); });
+    D.bed_top = this.make((x, y) => y < 5 ? tone([244, 244, 240], .95 + H(x, y, 81) * .06 - (y === 4 ? .15 : 0)) : tone([196, 44, 56], .9 + H(x, y, 82) * .1 - (y === 5 ? .2 : 0) - ((x + y) % 6 === 0 ? .06 : 0)));
+    D.bed_side = this.make((x, y) => y < 11 ? tone([196, 44, 56], .88 + H(x, y, 83) * .1 - (y === 10 ? .2 : 0)) : tone(this.px('wood', x, y), x < 3 || x > 12 ? .8 : .55));
+    D.bed_icon = art(2, 5, ['ww..........', 'wwrrrrrrrrrr', 'wwrrrrrrrrrr', 'bbbbbbbbbbbb', 'bb........bb', 'bb........bb'], { w: [244, 244, 240], r: [196, 44, 56], b: [150, 98, 50] });
+    D.cake_top = this.make((x, y) => tone([250, 248, 240], .95 + H(x, y, 61) * .08 - ((x + y * 3) % 7 === 0 ? .12 : 0)));
+    D.cake_side = this.make((x, y) => y < 3 ? tone([250, 248, 240], 1) : y === 3 || y === 5 ? [230, 80, 96] : y >= 14 ? [170, 110, 60] : tone([214, 160, 100], .95 + H(x, y, 62) * .1));
+    D.cake_bottom = this.make((x, y) => tone([170, 110, 60], .95 + H(x, y, 63) * .1));
+    D.pumpkin_side = this.make((x, y) => tone([232, 130, 30], (x % 4 === 0 ? .78 : 1) * (.95 + H(x, y, 64) * .08)));
+    D.pumpkin_top = this.make((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d < 1.6 ? [110, 140, 50] : tone([232, 130, 30], (Math.atan2(y - 7.5, x - 7.5) * 8 / Math.PI + 16 | 0) % 2 ? .82 : 1); });
+    const hive = drip => this.make((x, y) => { const w = this.px('wood', x, y); if (drip && ((x === 4 && y < 9) || (x === 11 && y < 6) || (y === 12 && x > 5 && x < 10))) return [250, 190, 40]; return y === 12 && x > 5 && x < 10 ? [40, 30, 20] : y % 4 === 3 ? tone(w, .72) : w; });
+    D.beehive_side = hive(false); D.beehive_full_side = hive(true); D.beehive_top = this.make((x, y) => tone(this.px('wood', x, y), x === 0 || y === 0 || x === 15 || y === 15 ? .7 : 1.05));
+    for (let s = 0; s < 4; s++) {
+      const up = y => 15 - y, leafy = (x, y, h, seed) => { const u = up(y), c = x % 4; return u <= h && (c === 1 || (u > 1 && (c === 0 || c === 2) && (H(x, y, seed) > .45))) ? tone([74, 160, 60], .72 + u * .04) : null; };
+      D['potato' + s] = this.make((x, y) => s === 3 && up(y) < 2 && x % 5 < 3 ? [196, 160, 96] : leafy(x, y, [3, 5, 6, 7][s], 71));
+      D['tomato' + s] = this.make((x, y) => { const l = leafy(x, y, [3, 6, 9, 11][s], 72); if (s >= 2 && l && H(x >> 1, y >> 1, 73) > (s === 3 ? .72 : .86)) return s === 3 ? [224, 50, 40] : [120, 190, 70]; return l || (x % 8 === 3 && up(y) <= [3, 6, 9, 11][s] ? [120, 100, 60] : null); });
+      D['corn' + s] = this.make((x, y) => { const u = up(y), h = [4, 8, 12, 15][s], c = x % 6; if (u > h) return null; if (c === 2) return tone([110, 170, 60], .8 + u * .02); if (s === 3 && (c === 3 || c === 1) && u > 6 && u < 11) return [246, 206, 70]; return (c === 1 || c === 3) && (u + x) % 4 === 0 ? [90, 160, 60] : null; });
+      D['pumpkin' + s] = this.make((x, y) => { const u = up(y); if (s === 3 && x > 4 && x < 12 && u < 6) return tone([232, 130, 30], x % 3 ? 1 : .8); return u < [2, 3, 4, 3][s] + (x % 3) && (x + u) % 2 ? [80, 150, 60] : null; });
+      D['berry' + s] = this.make((x, y) => { const u = up(y), d = Math.hypot(x - 7.5, u - 5); if (d > [3, 5, 6.5, 7][s]) return null; if (s === 3 && H(x, y, 74) > .78) return [210, 40, 60]; return H(x, y, 75) > .2 ? tone([56, 120, 50], .8 + H(x, y, 76) * .3) : null; });
+    }
     EGGS.forEach(([t, , a, b], i) => D['spawn_' + t] = outline(this.make((x, y) => { const u = (x - 7.5) / 4.6, v = (y - 8.6) / (y < 8.6 ? 6.4 : 5.2); if (u * u + v * v > 1) return null; return H(x >> 1, y >> 1, 40 + i) > .72 ? b : tone(a, u + v < -.9 ? 1.2 : u + v > .9 ? .8 : 1); })));
     D.selection_wand = tool([line(9, i => [3 + i, 12 - i]), [250, 205, 80]], [line(9, i => [4 + i, 12 - i]), [190, 138, 40]], [[[12, 2], [11, 3], [12, 3], [13, 3], [12, 4]], [180, 150, 255]], [[[12, 3]], [240, 235, 255]]);
   },
