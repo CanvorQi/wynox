@@ -152,10 +152,10 @@ const Game = {
     Sfx.hit('wood', 'step'); Sfx.play('click'); return true;
   },
   place(h) {
-    const it = this.item(), w = G.w, p = G.p; if (!it || !it.block || G.game) return;
+    const it = this.item(), w = G.w, p = G.p; if (!it || !it.block || G.game && G.game.kind !== 'speedbuild') return;
     const b = BLOCKS[it.block], swap = blk(h.c).soft; let x = h.x, y = h.y, z = h.z; if (!swap) { x += h.n[0]; y += h.n[1]; z += h.n[2]; if (!h.n[0] && !h.n[1] && !h.n[2]) return; }
     if (b.shape === 'lily_pad') { while (isWater(Math.max(0, w.get(x, y, z)))) y++; if (w.get(x, y, z) !== 0 || !isWater(w.get(x, y - 1, z))) return; }
-    const cur = w.get(x, y, z); if (cur < 0 || y < 1 || y >= CH - 1 || !(cur === 0 || isWater(cur) || (swap && blk(cur).soft))) return;
+    const cur = w.get(x, y, z); if (G.game && !Mini.buildable(x, y, z)) return; if (cur < 0 || y < 1 || y >= CH - 1 || !(cur === 0 || isWater(cur) || (swap && blk(cur).soft))) return;
     if (b.waterlogged && !isWater(cur)) return; if (b.stages && !(b.bush ? [ID.grass, ID.dirt, ID.farmland, ID.farmland_wet].includes(w.get(x, y - 1, z) & 255) : isSoil(w.get(x, y - 1, z)))) return this.warn('need_soil');
     const m = this.poseOf(b, swap ? { n: [0, 1, 0] } : h), cells = b.shape === 'door' ? [[x, y, z, mk(ID.door_bottom, m)], [x, y + 1, z, mk(ID.door_top, m)]] : [[x, y, z, mk(b.id, m)]];
     if (b.shape === 'door' && !blk(Math.max(0, w.get(x, y + 1, z))).walk) return;

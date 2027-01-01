@@ -1,13 +1,13 @@
 // Bump VERSION on every release so old caches are dropped.
 const PREFIX = 'wynox-';
-const VERSION = 'v13';
+const VERSION = 'v15';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/i18n.js', 'js/assets.js', 'js/blocks.js', 'js/world.js', 'js/textures.js', 'js/gl.js', 'js/audio.js',
   'js/intro.js', 'js/entities.js', 'js/minigames.js', 'js/tech.js', 'js/store.js', 'js/ui.js', 'js/game.js',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png',
-  ...['parkour1', 'parkour2', 'parkour3', 'dropper1', 'dropper2', 'dropper3', 'tntrun', 'boatrace', 'spleef', 'escape1', 'escape2', 'herd', 'defense', 'treasure'].map(g => `assets/covers/${g}.webp`)
+  ...['parkour1', 'parkour2', 'parkour3', 'dropper1', 'dropper2', 'dropper3', 'tntrun', 'boatrace', 'spleef', 'escape1', 'escape2', 'herd', 'defense', 'treasure', 'speedbuild', 'minetycoon', 'farmtycoon'].map(g => `assets/covers/${g}.webp`)
 ];
 
 self.addEventListener('install', e => {

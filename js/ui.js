@@ -133,7 +133,7 @@ const UI = {
     const box = $('#g-list'); box.textContent = '';
     for (const g of GAMES) {
       const b = document.createElement('button'), rec = Mini.prog[g.id] || {}, open = Mini.open(g), img = new Image(), name = document.createElement('b'), st = document.createElement('i'), sub = document.createElement('span');
-      b.type = 'button'; b.className = 'gcard'; b.disabled = !open; img.src = `assets/covers/${g.id}.webp`; img.alt = ''; name.textContent = T('game_' + g.id);
+      b.type = 'button'; b.className = 'gcard'; b.disabled = !open; img.src = `assets/covers/${g.id}.webp`; img.alt = ''; img.onerror = () => { img.style.visibility = 'hidden'; }; name.textContent = T('game_' + g.id);
       st.textContent = '★'.repeat(rec.stars || 0) + '☆'.repeat(3 - (rec.stars || 0)); sub.textContent = !open ? T('gm_locked') : T('gdesc_' + g.kind) + (rec.best != null ? ` · ${T('gm_best')}: ${Mini.clock(rec.best)}` : '');
       b.append(img, name, st, sub); b.onclick = () => Mini.play(g.id); box.append(b);
     }
@@ -275,7 +275,7 @@ const UI = {
     on('#s-peace', () => { v.peaceful = !v.peaceful; resave(); }); on('#s-swap', () => { v.swap = !v.swap; resave(); }); on('#s-clouds', () => { v.clouds = !v.clouds; resave(); }); on('#s-shader', () => { v.shader = ((v.shader | 0) + 1) % SHADERS.length; resave(); });
     on('#s-lang', () => { const i = Lang.list.findIndex(l => l[0] === Lang.cur); v.lang = Lang.list[(i + 1) % Lang.list.length][0]; Lang.set(v.lang); resave(); });
     on('#t-play', () => this.show('worlds')); on('#t-games', () => this.show('games'));
-    on('#p-restart', () => Mini.play(G.game.id)); on('#r-again', () => Mini.play(G.game.id)); on('#r-next', () => Mini.play(this.nextGame)); on('#r-menu', () => Game.quit());
+    on('#p-restart', () => Mini.play(G.game.id, true)); on('#r-again', () => Mini.play(G.game.id)); on('#r-next', () => Mini.play(this.nextGame)); on('#r-menu', () => Game.quit());
     on('#w-new', () => { $('#c-name').value = T('default_world'); $('#c-seed').value = ''; this.createLabels(); this.show('create'); $('#c-name').select(); });
     on('#c-back', () => this.show('worlds')); on('#c-mode', () => { this.make.mode = this.make.mode === 'survival' ? 'creative' : 'survival'; this.createLabels(); }); on('#c-type', () => { this.make.type = WORLD_TYPES[(WORLD_TYPES.indexOf(this.make.type) + 1) % WORLD_TYPES.length]; this.createLabels(); });
     on('#c-biome', () => { this.make.biome = SOLO_BIOMES[(SOLO_BIOMES.indexOf(this.make.biome) + 1) % SOLO_BIOMES.length]; this.createLabels(); });

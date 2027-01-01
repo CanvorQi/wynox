@@ -5,13 +5,14 @@ const GAMES = [
   { id: 'dropper1', kind: 'dropper', level: 1 }, { id: 'dropper2', kind: 'dropper', level: 2 }, { id: 'dropper3', kind: 'dropper', level: 3 },
   { id: 'escape1', kind: 'escape', level: 1 }, { id: 'escape2', kind: 'escape', level: 2 },
   { id: 'tntrun', kind: 'tntrun' }, { id: 'boatrace', kind: 'boatrace' }, { id: 'spleef', kind: 'spleef' },
-  { id: 'herd', kind: 'herd' }, { id: 'defense', kind: 'defense' }, { id: 'treasure', kind: 'treasure' }
+  { id: 'herd', kind: 'herd' }, { id: 'defense', kind: 'defense' }, { id: 'treasure', kind: 'treasure' }, { id: 'speedbuild', kind: 'speedbuild' },
+  { id: 'minetycoon', kind: 'tycoon', theme: 'mine' }, { id: 'farmtycoon', kind: 'tycoon', theme: 'farm' }
 ];
 const GAME = Object.fromEntries(GAMES.map(g => [g.id, g]));
 
 function gameMap(id) { // { cells: [[x, y, z, cell]], spawn, yaw, floor, time, ... }
   const g = GAME[id] || GAMES[0], cells = [], put = (x, y, z, k, m = 0) => cells.push([x, y, z, mk(ID[k], m)]);
-  const map = { parkour: parkourMap, dropper: dropperMap, tntrun: tntMap, boatrace: raceMap, spleef: spleefMap, escape: escapeMap, herd: herdMap, defense: defenseMap, treasure: treasureMap }[g.kind](g.level, put, rng(7100 + GAMES.indexOf(g)));
+  const map = { parkour: parkourMap, dropper: dropperMap, tntrun: tntMap, boatrace: raceMap, spleef: spleefMap, escape: escapeMap, herd: herdMap, defense: defenseMap, treasure: treasureMap, speedbuild: speedMap, tycoon: tycoonMap }[g.kind](g.theme || g.level, put, rng(7100 + GAMES.indexOf(g)));
   return { cells, ...map };
 }
 
@@ -174,15 +175,83 @@ function treasureMap(level, put, r) {
   return { spawn: [C + .5, 32, C + 6.5], yaw: 0, floor: 10, time: 100, npcs: [['captain', C + .5, 32, C + 2.5, 1]], treasure: spots, par: 150, cover: [C + .5, 32, C + 7.5, -.5, .12, 1] };
 }
 
+// Speed builder: copy the model on the left plot onto your own plot on the right before the time runs out. Each round the model grows.
+function speedMap(level, put) {
+  const plots = [[3, 3], [11, 3]], S = 5;
+  for (let x = 0; x <= 18; x++) for (let z = 0; z <= 16; z++) {
+    const plot = plots.find(([a, b]) => x >= a - 1 && x <= a + S && z >= b - 1 && z <= b + S), edge = plot && (x < plot[0] || x >= plot[0] + S || z < plot[1] || z >= plot[1] + S);
+    put(x, 39, z, 'stone'); put(x, 40, z, plot ? (edge ? 'light_block' : 'white_clay') : (x + z) & 1 ? 'stone' : 'cobblestone');
+    if (x === 0 || z === 0 || x === 18 || z === 16) put(x, 41, z, 'fence');
+  }
+  return { spawn: [9.5, 41, 12.5], yaw: 0, floor: 30, time: 90, plots, size: S, tall: 3, rounds: [40, 60, 80], hot: COLORS.map(c => ({ k: c + '_wool', n: 64 })), par: 100, cover: [9.5, 41, 12.5, 0, .25, 1] };
+}
+
+// Tycoons: coins come by hand (the pit or the fields) and from what you buy. Each pad on the floor buys one part; a gold box gathers the income.
+const TY_VAL = { stone: 1, coal_ore: 3, iron_ore: 6, gold_ore: 15, diamond_ore: 40, wheat_crop: 4, carrot_crop: 9, corn_crop: 16 }, TY_GROW = { wheat_crop: 1, carrot_crop: 1.3, corn_crop: 1.6 };
+function tycoonMap(theme, put) {
+  const W = 34, mine = theme === 'mine', spots = [], col = [9, 26];
+  const box = (x0, y0, z0, x1, y1, z1, k, keep) => { const c = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (!keep || keep(x, y, z)) c.push([x, y, z, k]); return c; };
+  const rim = (x0, z0, x1, z1) => (x, y, z) => x === x0 || x === x1 || z === z0 || z === z1;
+  for (let x = 0; x < W; x++) for (let z = 0; z < W; z++) {
+    put(x, 39, z, mine ? 'bedrock' : 'dirt');
+    if (mine) { const pit = x >= 4 && x <= 11 && z >= 4 && z <= 11, ring = x >= 3 && x <= 12 && z >= 3 && z <= 12; put(x, 40, z, pit ? 'stone' : ring ? 'light_block' : (x + z) & 1 ? 'stone' : 'cobblestone'); if (pit) spots.push([x, 40, z, 'ore']); }
+    else { const f = x >= 4 && x <= 9 && z >= 4 && z <= 7; put(x, 40, z, f ? 'farmland_wet' : 'grass'); if (f) { put(x, 41, z, 'wheat_crop'); spots.push([x, 41, z, 'wheat_crop']); } }
+    if (x === 0 || z === 0 || x === W - 1 || z === W - 1) put(x, 41, z, 'fence');
+  }
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) put(col[0] + i, 40, col[1] + j, 'gold_block');
+  let pads;
+  if (mine) {
+    const drill = (cx, cz) => [...box(cx - 1, 41, cz - 1, cx + 1, 41, cz + 1, 'iron_block', (x, y, z) => x !== cx || z !== cz), ...box(cx, 41, cz, cx, 43, cz, 'steel_block'), [cx, 44, cz, 'lantern']];
+    const smelter = [...box(28, 41, 4, 30, 43, 6, 'bronze_block'), [29, 44, 5, 'magma'], [29, 42, 6, 'magma']];
+    const tower = [...box(3, 41, 16, 7, 44, 20, 'stone', (x, y, z) => rim(3, 16, 7, 20)(x, y, z) && !(z === 20 && x === 5 && y < 43)), ...[[3, 16], [7, 16], [3, 20], [7, 20]].flatMap(([x, z]) => box(x, 41, z, x, 48, z, 'gold_block')), ...box(3, 49, 16, 7, 49, 20, 'iron_block'), [5, 50, 18, 'diamond_block'], [5, 51, 18, 'lantern']];
+    pads = [
+      { n: 'drill1', cost: 15, inc: 1, cells: drill(16, 6), fx: [16, 44, 6, 'stone'] },
+      { n: 'coal', cost: 40, ores: ['coal_ore', 'coal_ore'], cells: [[12, 41, 5, 'coal_ore']] },
+      { n: 'drill2', cost: 90, need: [0], inc: 3, cells: drill(20, 6), fx: [20, 44, 6, 'coal_ore'] },
+      { n: 'iron', cost: 160, need: [1], ores: ['iron_ore', 'iron_ore'], cells: [[12, 41, 7, 'iron_ore']] },
+      { n: 'regrow', cost: 260, need: [3], regrow: 3, cells: [[3, 41, 3, 'lantern'], [12, 41, 3, 'lantern'], [3, 41, 12, 'lantern'], [12, 41, 12, 'lantern']] },
+      { n: 'pick2', cost: 420, need: [2], mult: 2, tool: 'iron_pickaxe' },
+      { n: 'drill3', cost: 750, need: [5], inc: 10, cells: drill(24, 6), fx: [24, 44, 6, 'iron_ore'] },
+      { n: 'gold', cost: 1100, need: [4], ores: ['gold_ore', 'gold_ore'], cells: [[12, 41, 9, 'gold_ore']] },
+      { n: 'smelter', cost: 1700, need: [6], inc: 25, cells: smelter, fx: [29, 45, 5, 'magma'] },
+      { n: 'diamond', cost: 2600, need: [7], ores: ['diamond_ore'], cells: [[12, 41, 11, 'diamond_ore']] },
+      { n: 'pick3', cost: 4000, need: [9], mult: 3, tool: 'diamond_pickaxe' },
+      { n: 'tower', cost: 8000, need: [8, 10], goal: true, cells: tower }
+    ];
+  } else {
+    const field = (x0, z0, x1, z1, k) => ({ cells: box(x0, 40, z0, x1, 40, z1, 'farmland_wet'), spots: box(x0, 41, z0, x1, 41, z1, k) }), pen = (x0, z0, x1, z1) => box(x0, 41, z0, x1, 41, z1, 'fence', rim(x0, z0, x1, z1));
+    const mill = [...box(28, 41, 3, 30, 46, 5, 'wood'), [29, 45, 6, 'log'], ...box(29, 46, 6, 29, 48, 6, 'white_wool'), ...box(29, 42, 6, 29, 44, 6, 'white_wool'), ...box(26, 45, 6, 28, 45, 6, 'white_wool'), ...box(30, 45, 6, 32, 45, 6, 'white_wool')];
+    const bakery = [...box(27, 41, 9, 32, 43, 13, 'red_clay', (x, y, z) => rim(27, 9, 32, 13)(x, y, z) && !(z === 13 && (x === 29 || x === 30) && y < 43)), ...box(27, 44, 9, 32, 44, 13, 'wood'), ...box(31, 45, 10, 31, 46, 10, 'cobblestone')];
+    const bees = [[27, 41, 17, 'beehive'], [29, 41, 17, 'beehive'], [31, 41, 17, 'beehive'], [28, 41, 16, 'flower_yellow'], [30, 41, 16, 'flower_blue'], [28, 41, 18, 'flower_purple'], [30, 41, 18, 'flower_yellow'], [32, 41, 18, 'flower_blue']];
+    const house = [...box(2, 41, 15, 9, 44, 20, 'wood', (x, y, z) => rim(2, 15, 9, 20)(x, y, z) && !(z === 20 && x >= 5 && x <= 6 && y <= 42)), [2, 42, 17, 'glass'], [2, 42, 18, 'glass'], [9, 42, 17, 'glass'], [9, 42, 18, 'glass'], ...box(1, 45, 14, 10, 45, 21, 'red_clay'), ...box(3, 46, 16, 8, 46, 19, 'red_clay'), [5, 47, 17, 'lantern']];
+    pads = [
+      { n: 'coop', cost: 20, inc: 1, cells: pen(20, 3, 25, 8), mobs: [['chicken', 21.5, 41, 4.5], ['chicken', 23.5, 41, 6.5], ['chicken', 22.5, 41, 5.5]] },
+      { n: 'field2', cost: 50, ...field(4, 9, 9, 12, 'wheat_crop') },
+      { n: 'water', cost: 120, need: [1], grow: .6, cells: box(3, 40, 4, 3, 40, 12, 'water') },
+      { n: 'carrot', cost: 220, need: [1], ...field(12, 4, 17, 8, 'carrot_crop') },
+      { n: 'cows', cost: 380, need: [0], inc: 4, cells: pen(20, 11, 26, 17), mobs: [['cow', 22.5, 41, 13.5], ['cow', 24.5, 41, 15.5]] },
+      { n: 'mill', cost: 650, need: [4], inc: 9, cells: mill, fx: [29, 45, 6, 'white_wool'] },
+      { n: 'seeds2', cost: 950, need: [3], mult: 2 },
+      { n: 'bakery', cost: 1500, need: [5], inc: 20, cells: bakery, fx: [31, 47, 10, 'cobblestone'] },
+      { n: 'corn', cost: 2100, need: [6], ...field(12, 10, 17, 13, 'corn_crop') },
+      { n: 'bees', cost: 3000, need: [7], inc: 32, cells: bees, fx: [29, 42, 17, 'flower_yellow'] },
+      { n: 'seeds3', cost: 4500, need: [8], mult: 3 },
+      { n: 'house', cost: 8000, need: [9, 10], goal: true, cells: house }
+    ];
+  }
+  pads.forEach((p, i) => { p.at = [14 + i % 4 * 4, 21 + (i / 4 | 0) * 4]; });
+  return { spawn: [11.5, 41, 30.5], yaw: 0, floor: 30, time: 80, par: 600, ty: { pads, spots, collector: col, pool: ['stone', 'stone', 'stone', 'stone'], regrow: 6, grow: 10, tool: mine ? 'wood_pickaxe' : null, hint: mine ? 'tyhint_mine' : 'tyhint_farm' }, cover: [11.5, 41, 30.5, 0, .25, 1] };
+}
+
 const Mini = {
   prog: (() => { try { return JSON.parse(localStorage.getItem('wynox-games')) || {}; } catch { return {}; } })(),
   keep() { try { localStorage.setItem('wynox-games', JSON.stringify(this.prog)); } catch { } },
   open(g) { const i = GAMES.indexOf(g), prev = GAMES[i - 1]; return !g.level || g.level === 1 || !!this.prog[prev.id]?.stars; },
-  play(id) {
-    const g = GAME[id]; if (!g) return;
+  play(id, fresh) {
+    const g = GAME[id]; if (!g) return; if (fresh && this.prog[id]?.run) { delete this.prog[id].run; this.keep(); }
     const m = { id: 'game-' + id, name: T('game_' + id), seed: 7, mode: 'survival', type: 'game', game: id, played: Date.now(), hot: [] };
     Game.enter(m, new Map()); const map = G.w.map; G.hot = Object.assign(Array(8).fill(null), (map.hot || []).map(s => ({ ...s })));
-    G.game = { ...g, map, t: 0, fails: 0, out: 0, n: 0, cp: map.spawn, cps: 0, done: false, gone: new Map(), wait: ['tntrun', 'spleef', 'boatrace'].includes(g.kind) ? 3 : 0, gate: 0, lap: -1, found: new Set(), penned: 0, wave: 0, fight: false, foes: 0, opened: 0 };
+    G.game = { ...g, map, t: 0, fails: 0, out: 0, n: 0, cp: map.spawn, cps: 0, done: false, gone: new Map(), wait: ['tntrun', 'spleef', 'boatrace', 'speedbuild'].includes(g.kind) ? 3 : 0, gate: 0, lap: -1, found: new Set(), penned: 0, wave: 0, fight: false, foes: 0, opened: 0 };
     G.p.yaw = map.yaw; G.time = map.time;
     if (map.boat) { const b = newBoat(...map.boat, map.yaw); G.boats.push(b); G.p.boat = b; G.game.boat = b; }
     for (const [x, y, z] of map.bots || []) G.w.mobs.push(Object.assign(newMob('villager', x, y, z, Math.random() * 360), { bot: 2.2, job: Math.random() * VILLAGER_JOBS.length | 0, run: 1e9, kept: true, dig: 90 + Math.random() * 90 | 0 }));
@@ -239,8 +308,71 @@ const Mini = {
     const q = G.game, p = G.p; if (!q || q.done) return; q.fails++;
     Object.assign(p, newPlayer(...q.cp), { yaw: q.map.yaw }); Game.wash = 0.45; Sfx.play('poof'); this.hud();
   },
-  dig(h) { // spleef: the shovel takes snow in one hit
-    const q = G.game, b = h && blk(h.c); if (!q || q.done || q.kind !== 'spleef' || !b || b.id !== ID.snow) return;
+  buildable(x, y, z) { // speed builder: only your own plot takes blocks, and not between rounds
+    const q = G.game; if (!q || q.done || q.kind !== 'speedbuild' || q.gap > 0 || q.round === undefined) return false; const [px, pz] = q.map.plots[1], S = q.map.size;
+    return x >= px && x < px + S && z >= pz && z < pz + S && y >= 41 && y < 41 + q.map.tall;
+  },
+  round(i) { // speed builder: both plots are cleared and a new model goes up
+    const q = G.game, [[mx, mz], [px, pz]] = q.map.plots, S = q.map.size, s = i + 3, o = S - s >> 1, clear = [], model = [];
+    const pal = [...COLORS].sort(() => Math.random() - .5).slice(0, i + 2), a = 1 + Math.random() * 2 | 0, b = Math.random() * 3 | 0;
+    for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) for (let y = 0; y < q.map.tall; y++) clear.push([mx + x, 41 + y, mz + z, 0], [px + x, 41 + y, pz + z, 0]);
+    q.want = new Map();
+    for (let x = 0; x < s; x++) for (let z = 0; z < s; z++) {
+      const h = i === 0 ? 1 : i === 1 ? 1 + (Math.random() < .4) : Math.random() < .15 ? 0 : 1 + (Math.random() < .45) + (Math.random() < .25);
+      for (let y = 0; y < h; y++) { const id = ID[pal[(x * a + z * b + y) % pal.length] + '_wool']; q.want.set(`${x + o},${y},${z + o}`, id); model.push([mx + x + o, 41 + y, mz + z + o, mk(id)]); }
+    }
+    Game.edit(clear); Game.edit(model); q.round = i; q.left = q.map.rounds[i]; q.gap = 0;
+    G.hot = Object.assign(Array(8).fill(null), q.map.hot.map(s => ({ ...s }))); UI.toast(`${T('gm_round')} ${i + 1}/${q.map.rounds.length}`, 'goal'); Sfx.play('goal'); this.hud();
+  },
+  built(q) { // speed builder: your plot matches the model block for block
+    const [px, pz] = q.map.plots[1], S = q.map.size;
+    for (let x = 0; x < S; x++) for (let z = 0; z < S; z++) for (let y = 0; y < q.map.tall; y++) if ((G.w.get(px + x, 41 + y, pz + z) & 255) !== (q.want.get(`${x},${y},${z}`) || 0)) return false;
+    return true;
+  },
+  tyOpen(i) { const ty = G.game.ty, p = G.game.map.ty.pads[i]; return !ty.bought.has(i) && (p.need || []).every(n => ty.bought.has(n)); },
+  tyStart() { // a tycoon starts, or goes on from where it was left
+    const q = G.game, d = q.map.ty, run = this.prog[q.id]?.run; q.spots = new Map(); q.t = run?.t || 0;
+    q.ty = { money: run?.money || 0, bank: run?.bank || 0, bought: new Set(), inc: 0, mult: 1, regrow: d.regrow, grow: d.grow, pool: [...d.pool], warned: -1, cols: [], under: d.pads.map(p => [0, 1, 2, 3].map(k => [p.at[0] + (k & 1), 40, p.at[1] + (k >> 1), G.w.get(p.at[0] + (k & 1), 40, p.at[1] + (k >> 1))])) };
+    for (const [x, y, z, t] of d.spots) q.spots.set(pkey(x, y, z), { c: [x, y, z], type: t, at: 0 });
+    if (d.tool) G.hot[0] = { k: d.tool };
+    for (const i of run?.bought || []) this.tyApply(i);
+    this.tyPads(); this.hud(); UI.toast(T(d.hint));
+  },
+  tyApply(i) { // what a pad gives, when bought or when a saved tycoon comes back
+    const q = G.game, ty = q.ty, p = q.map.ty.pads[i]; ty.bought.add(i);
+    if (p.cells) Game.edit(p.cells.map(([x, y, z, k]) => [x, y, z, mk(ID[k])]));
+    for (const [x, y, z, t] of p.spots || []) { q.spots.set(pkey(x, y, z), { c: [x, y, z], type: t, at: q.t }); Game.edit([[x, y, z, mk(ID[t])]]); }
+    ty.pool.push(...p.ores || []); ty.inc += p.inc || 0; if (p.mult) ty.mult = p.mult; if (p.regrow) ty.regrow = p.regrow; if (p.grow) ty.grow *= p.grow; if (p.tool) G.hot[0] = { k: p.tool };
+    for (const [t, x, y, z] of p.mobs || []) G.w.mobs.push(Object.assign(newMob(t, x, y, z, Math.random() * 360), { kept: true, bot: 1 })); // bot: hits do no harm
+  },
+  tyBuy(i) {
+    const q = G.game, ty = q.ty, p = q.map.ty.pads[i]; ty.money -= p.cost; this.tyApply(i); this.tyPads();
+    Sfx.play('goal'); UI.toast(`${T('gm_bought')}: ${T('ty_' + p.n)}`, 'goal'); if (p.goal) return this.end(true); this.tySave(); this.hud();
+  },
+  tyPads() { // open pads are green when you can pay, red when not; the rest show the floor
+    const q = G.game, ty = q.ty, out = [];
+    q.map.ty.pads.forEach((p, i) => { const k = this.tyOpen(i) ? (ty.money >= p.cost ? 'green_wool' : 'red_wool') : ''; if (ty.cols[i] === k) return; ty.cols[i] = k; for (const [x, y, z, c] of ty.under[i]) out.push([x, y, z, k ? mk(ID[k]) : c]); });
+    if (out.length) Game.edit(out);
+  },
+  tyGrow() { // mined blocks grow back from the pool, crops ripen
+    const q = G.game, ty = q.ty, p = G.p, out = [];
+    for (const s of q.spots.values()) {
+      const [x, y, z] = s.c, c = G.w.get(x, y, z);
+      if (s.type === 'ore') { if (c === 0 && q.t >= s.at && !(Math.floor(p.x) === x && Math.floor(p.z) === z && Math.abs(p.y - y) < 2)) out.push([x, y, z, mk(ID[ty.pool[Math.random() * ty.pool.length | 0]])]); }
+      else if (c === 0) { s.at = q.t; out.push([x, y, z, mk(ID[s.type])]); }
+      else { const st = Math.min(3, Math.floor((q.t - s.at) * 3 / (ty.grow * TY_GROW[s.type]))); if ((c & 255) === ID[s.type] && meta(c) < st) out.push([x, y, z, mk(ID[s.type], st)]); }
+    }
+    if (out.length) Game.edit(out);
+  },
+  harvest(h) { // tycoon: a block in the pit or a ripe crop turns into coins
+    const q = G.game, ty = q.ty, s = ty && h && q.spots.get(pkey(h.x, h.y, h.z)), b = s && blk(h.c); if (!b || !b.id || s.type !== 'ore' && meta(h.c) < 3) return;
+    ty.money += (TY_VAL[b.key] || 1) * ty.mult; Game.bitsAt(h.x, h.y, h.z, b, 8); Sfx.hit(b.snd || 'dirt', 'break'); G.p.swing = 1;
+    if (s.type === 'ore') { Game.edit([[h.x, h.y, h.z, 0]]); s.at = q.t + ty.regrow; } else { Game.edit([[h.x, h.y, h.z, mk(b.id)]]); s.at = q.t; }
+    this.hud();
+  },
+  tySave() { const q = G.game, ty = q.ty; if (!ty || q.done) return; this.prog[q.id] = { ...this.prog[q.id], run: { money: ty.money, bank: ty.bank, bought: [...ty.bought], t: q.t } }; this.keep(); },
+  dig(h) { // spleef: the shovel takes snow in one hit; speed builder: a block on your own plot goes in one hit
+    const q = G.game, b = h && blk(h.c); if (q?.kind === 'tycoon' && !q.done) return this.harvest(h); if (!q || q.done || !b || (q.kind === 'spleef' ? b.id !== ID.snow : !this.buildable(h.x, h.y, h.z))) return;
     Game.edit([[h.x, h.y, h.z, 0]]); Game.bitsAt(h.x, h.y, h.z, b, 8); Sfx.hit(b.snd || 'dirt', 'break'); G.p.swing = 1;
   },
   take(x, y, z) { // tnt run: the block goes a moment after someone steps on it
@@ -302,6 +434,25 @@ const Mini = {
       for (const [k, t] of q.gone) if (t <= q.n) { q.gone.delete(k); const [x, y, z] = unpack(k); if (w.get(x, y, z) === mk(ID.tnt)) { Game.edit([[x, y, z, 0]]); if (Math.random() < .5) Game.bitsAt(x, y, z, blk(mk(ID.tnt)), 4); } }
       if (p.y < q.map.floor || p.wet) this.end(false);
     }
+    else if (q.kind === 'tycoon') {
+      if (!q.ty) return this.tyStart();
+      const ty = q.ty, d = q.map.ty, fx = Math.floor(p.x), fz = Math.floor(p.z), on = ([x, z]) => p.ground && fx >= x && fx <= x + 1 && fz >= z && fz <= z + 1;
+      ty.bank += ty.inc * STEP; if (p.y < q.map.floor) return this.fail();
+      if (on(d.collector) && ty.bank >= 1) { const n = Math.floor(ty.bank); ty.bank -= n; ty.money += n; UI.toast(`${T('gm_collected')}: +${n}`, 'goal'); Sfx.play('craft'); this.hud(); }
+      const i = d.pads.findIndex((pd, i) => this.tyOpen(i) && on(pd.at));
+      if (i < 0) ty.warned = -1; else if (ty.money >= d.pads[i].cost) { this.tyBuy(i); if (q.done) return; } else if (ty.warned !== i) { ty.warned = i; UI.toast(T('gm_poor'), 'bad'); Sfx.play('no'); }
+      if (q.n % 10 === 0) this.tyGrow();
+      if (q.n % 30 === 0) this.tyPads();
+      if (q.n % 60 === 0) for (const k of ty.bought) { const f = d.pads[k].fx; if (f) Game.bitsAt(f[0], f[1], f[2], blk(mk(ID[f[3]])), 5); }
+      if (q.n % 120 === 0) this.tySave();
+    }
+    else if (q.kind === 'speedbuild') {
+      if (p.y < q.map.floor) return this.fail();
+      if (q.round === undefined) return this.round(0);
+      if (q.gap > 0) { if ((q.gap -= STEP) <= 0) this.round(q.round + 1); return; }
+      if ((q.left -= STEP) <= 0) { q.left = 0; return this.end(false); }
+      if (q.n % 10 === 0 && this.built(q)) { if (q.round + 1 >= q.map.rounds.length) return this.end(true); q.gap = 1.5; UI.toast(T('gm_built'), 'goal'); Sfx.play('goal'); this.hud(); }
+    }
   },
   stars(q, win) {
     if (q.kind === 'tntrun' || q.kind === 'spleef') return q.out;
@@ -323,6 +474,11 @@ const Mini = {
     if (q.map.bots) bits.push(`${T('gm_rivals')}: ${q.map.bots.length - q.out}`);
     if (q.kind === 'escape') bits.push(`${T('gm_doors')}: ${q.opened}/${q.map.puzzles.length}`);
     if (q.kind === 'herd') bits.push(`${T('gm_penned')}: ${q.penned}/${q.map.sheep.length}`);
+    if (q.kind === 'tycoon' && q.ty) {
+      const ty = q.ty, p = G.p; bits.push(`${T('gm_money')}: ${Math.floor(ty.money)}`, `${T('gm_income')}: ${ty.inc}/s`, `${T('gm_bank')}: ${Math.floor(ty.bank)}`);
+      const pads = q.map.ty.pads, i = pads.findIndex((pd, i) => this.tyOpen(i) && Math.hypot(p.x - pd.at[0] - 1, p.z - pd.at[1] - 1) < 3.5); if (i >= 0) bits.push(`${T('ty_' + pads[i].n)}: ${pads[i].cost}`);
+    }
+    if (q.kind === 'speedbuild') bits.push(`${T('gm_round')}: ${(q.round ?? 0) + 1}/${q.map.rounds.length}`, `${T('gm_left')}: ${Math.ceil(q.left ?? q.map.rounds[0])} s`);
     if (q.kind === 'treasure') bits.push(`${T('gm_treasures')}: ${q.found.size}/${q.map.treasure.length}`);
     if (q.kind === 'defense') bits.push(`${T('gm_wave')}: ${q.wave}/${q.map.waves.length}`, q.fight ? `${T('gm_foes')}: ${q.foes}` : T('gm_talk_guard'));
     $('#gh-info').textContent = bits.join('   ');
