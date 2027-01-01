@@ -21,6 +21,7 @@
   <pre id="debug" hidden></pre>
   <div id="bars"><div id="hearts"></div><div id="air"></div><div id="foods"></div></div>
   <div id="itemname"></div>
+  <div id="gamehud" hidden><b id="gh-name"></b><span id="gh-info"></span></div>
   <div id="hotbar"></div>
   <div id="touch">
     <div id="joy"><i></i></div>
@@ -38,6 +39,7 @@
   <div id="splash"></div>
   <nav>
     <button id="t-play" class="main" data-t="singleplayer"></button>
+    <button id="t-games" data-t="minigames"></button>
     <button data-go="skins" data-t="skin"></button>
     <button data-go="settings" data-t="settings"></button>
     <button data-go="help" data-t="help"></button>
@@ -55,7 +57,7 @@
   <h2 data-t="create_new_world"></h2>
   <label><span data-t="enter_world_name"></span><input id="c-name" maxlength="24" autocomplete="off" spellcheck="false"></label>
   <label><span data-t="enter_seed"></span><input id="c-seed" maxlength="24" autocomplete="off" spellcheck="false"></label>
-  <button type="button" id="c-mode"></button><button type="button" id="c-type"></button>
+  <button type="button" id="c-mode"></button><button type="button" id="c-type"></button><button type="button" id="c-biome" hidden></button>
   <div class="row"><button class="main" data-t="create_play"></button><button type="button" id="c-back" data-t="back"></button></div>
 </form></section>
 
@@ -78,13 +80,13 @@
   <label class="line"><span data-t="render_dist_chunk"></span><input type="range" id="s-dist" min="3" max="14" step="1"><b></b></label>
   <label class="line"><span data-t="sensitivity"></span><input type="range" id="s-look" min="0.2" max="3" step="0.1"><b></b></label>
   <label class="line"><span data-t="graphics_quality"></span><input type="range" id="s-res" min="0.25" max="1" step="0.25"><b></b></label>
-  <button id="s-swap"></button><button id="s-clouds"></button><button id="s-lang"></button>
+  <button id="s-peace"></button><button id="s-swap"></button><button id="s-clouds"></button><button id="s-shader"></button><button id="s-lang"></button>
   <div class="row"><button class="main" id="s-back" data-t="done"></button></div>
 </div></section>
 
 <section class="screen card" id="help" hidden><div>
   <h2 data-t="help"></h2>
-  <ul class="keys"><li data-t="help_move"></li><li data-t="help_look"></li><li data-t="help_jump_swim"></li><li data-t="help_mouse"></li><li data-t="help_pick"></li><li data-t="help_hotbar"></li><li data-t="help_inventory"></li><li data-t="help_eat"></li><li data-t="help_drop"></li><li data-t="help_boat"></li><li data-t="help_fly"></li><li data-t="help_down"></li><li data-t="help_chat"></li><li data-t="help_camera"></li><li data-t="help_screenshot"></li><li data-t="help_debug"></li><li data-t="help_pause"></li><li data-t="help_touch"></li></ul>
+  <ul class="keys"><li data-t="help_move"></li><li data-t="help_look"></li><li data-t="help_jump_swim"></li><li data-t="help_mouse"></li><li data-t="help_pick"></li><li data-t="help_hotbar"></li><li data-t="help_inventory"></li><li data-t="help_eat"></li><li data-t="help_drop"></li><li data-t="help_boat"></li><li data-t="help_fly"></li><li data-t="help_sprint"></li><li data-t="help_down"></li><li data-t="help_chat"></li><li data-t="help_camera"></li><li data-t="help_screenshot"></li><li data-t="help_debug"></li><li data-t="help_pause"></li><li data-t="help_touch"></li></ul>
   <div class="row"><button class="main" data-go="title" data-t="back"></button></div>
 </div></section>
 
@@ -94,9 +96,17 @@
   <button class="main" data-go="title" data-t="done"></button>
 </section>
 
+<section class="screen card" id="games" hidden><div>
+  <h2 data-t="minigames"></h2><div id="g-list"></div>
+  <div class="row"><button data-go="title" data-t="back"></button></div>
+</div></section>
+<section class="screen card" id="gresult" hidden><div>
+  <h2 id="r-title"></h2><div id="r-stars"></div><p id="r-info"></p>
+  <div class="row"><button id="r-again" class="main" data-t="gm_again"></button><button id="r-next" data-t="gm_next"></button><button id="r-menu" data-t="gm_menu"></button></div>
+</div></section>
 <section class="screen card" id="pause" hidden><div>
   <h2 data-t="paused"></h2>
-  <button id="p-go" class="main" data-t="continue"></button><button data-go="achievements" data-t="achievements"></button><button data-go="settings" data-t="settings"></button><button id="p-quit" data-t="save_quit_menu"></button>
+  <button id="p-go" class="main" data-t="continue"></button><button data-go="achievements" data-t="achievements"></button><button data-go="settings" data-t="settings"></button><button id="p-restart" data-t="gm_restart" hidden></button><button id="p-quit" data-t="save_quit_menu"></button>
 </div></section>
 
 <section class="screen card" id="achievements" hidden><div>
@@ -106,7 +116,7 @@
 
 <section class="screen card" id="inventory" hidden><div>
   <header><h2 id="i-title"></h2><input id="i-find" autocomplete="off" spellcheck="false"><button id="i-close" data-aria="back">×</button></header>
-  <div id="i-body"><div id="i-grid" class="slots"></div><div id="i-craft"></div></div>
+  <div id="i-tabs" role="tablist"></div><div id="i-body"><div id="i-grid" class="slots"></div><div id="i-craft"></div></div>
   <div id="i-box" hidden></div>
   <div id="i-pack" class="slots"></div><div id="i-hot" class="slots"></div>
   <div id="i-tip"></div>
@@ -133,6 +143,7 @@
 <script src="js/audio.js"></script>
 <script src="js/intro.js"></script>
 <script src="js/entities.js"></script>
+<script src="js/minigames.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>

@@ -8,6 +8,13 @@ const COLORS = ['red', 'blue', 'green', 'purple', 'yellow', 'white'];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 const BLOCKS = [{ id: 0, key: 'air', shape: 'air', walk: true }], ID = { air: 0 }, ITEMS = [], ITEM = {};
+// Spawn eggs: [animal, name, shell colour, spot colour]
+const EGGS = [['chicken', 'Chicken', [236, 230, 220], [200, 60, 50]], ['cow', 'Cow', [110, 76, 52], [236, 232, 224]], ['sheep', 'Sheep', [240, 238, 232], [240, 180, 180]], ['deer', 'Deer', [172, 112, 66], [238, 214, 176]],
+  ['rabbit', 'Rabbit', [168, 144, 116], [110, 88, 66]], ['frog', 'Frog', [98, 168, 66], [222, 218, 146]], ['duck', 'Duck', [32, 126, 74], [244, 194, 54]], ['crab', 'Crab', [214, 72, 44], [40, 30, 36]],
+  ['fish', 'Fish', [244, 146, 44], [240, 238, 232]], ['panda', 'Panda', [240, 238, 232], [30, 28, 32]], ['fox', 'Fox', [226, 122, 46], [246, 240, 230]], ['penguin', 'Penguin', [34, 34, 44], [240, 238, 232]],
+  ['lizard', 'Magma Lizard', [70, 30, 24], [255, 150, 40]], ['butterfly', 'Butterfly', [240, 140, 40], [30, 26, 34]], ['firefly', 'Firefly', [50, 44, 40], [230, 250, 110]], ['goat', 'Goat', [226, 220, 204], [120, 104, 86]],
+  ['bee', 'Bee', [240, 196, 50], [40, 30, 30]], ['turtle', 'Turtle', [76, 140, 70], [156, 196, 110]],
+  ['villager', 'Villager', [150, 110, 60], [200, 150, 110]], ['shade', 'Shade', [44, 34, 64], [180, 120, 255]], ['spider', 'Spider', [52, 40, 40], [220, 40, 40]], ['ember', 'Ember', [230, 100, 30], [255, 226, 100]]];
 
 // Order matters: ids are stored in saves, so only ever append.
 function block(key, name, code, o = {}) {
@@ -24,6 +31,18 @@ function block(key, name, code, o = {}) {
   BLOCKS.push(b); ID[key] = b.id;
   if (code) item(b.item || key, name, code, { block: b.id, flat: b.flat ?? (b.plant || ['ladder', 'pane', 'wire', 'door', 'lily_pad'].includes(b.shape)), icon: b.icon || b.tex[0], food: b.food });
   return b;
+}
+const RED_KEYS = ['lever', 'button', 'pressure_plate', 'signal_wire', 'lamp_off', 'signal_block', 'signal_torch', 'repeater', 'piston', 'sticky_piston', 'note_block', 'tnt', 'red_dust'];
+const GEAR_KEYS = ['selection_wand', 'bucket', 'water_bucket', 'shears', 'fishing_rod', 'boat', 'flint_and_steel'];
+const DECOR_SHAPES = ['carpet', 'table', 'chair', 'lantern', 'torch', 'sign', 'pane'];
+const WILD = /ore$|log$|leaf$|^(grass|dirt|sand|gravel|stone|snow|water|mud|clay|bedrock|basalt|ash|obsidian|magma|ice|packed_ice|crystal_grass|dry_grass|crystal)$/;
+const TABS = [['all', 'grass'], ['build', 'cobblestone'], ['decor', 'lantern'], ['nature', 'flower_yellow'], ['red', 'red_dust'], ['gear', 'iron_pickaxe'], ['food', 'bread'], ['stuff', 'iron_ingot'], ['eggs', 'spawn_cow']];
+function tabOf(i) { // which creative tab an item is listed under
+  const b = i.block != null && BLOCKS[i.block];
+  if (i.spawn) return 'eggs'; if (RED_KEYS.includes(i.key)) return 'red'; if (i.tool || i.dmg || GEAR_KEYS.includes(i.key)) return 'gear'; if (i.food) return 'food'; if (!b) return 'stuff';
+  if (['plant', 'cactus', 'lily_pad', 'bamboo'].includes(b.shape) || WILD.test(i.key) || ['fallen_leaves', 'pink_petals'].includes(i.key)) return 'nature';
+  if (DECOR_SHAPES.includes(b.shape) || /wool|stained|_clay$|lamp|light_block|bookshelf|furnace|chest/.test(i.key)) return 'decor';
+  return 'build';
 }
 function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.push(i); ITEM[key] = i; }
 
@@ -61,7 +80,7 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   item('wood_pickaxe', 'Wood Pickaxe', '102:0', { flat: true, icon: 'wood_pickaxe', tool: 'pickaxe', tier: 1, max: 1 });
   item('wood_axe', 'Wood Axe', '103:0', { flat: true, icon: 'wood_axe', tool: 'axe', tier: 1, max: 1 });
   item('wood_shovel', 'Wood Shovel', '104:0', { flat: true, icon: 'wood_shovel', tool: 'shovel', tier: 1, max: 1 });
-  item('wood_sword', 'Wood Sword', '105:0', { flat: true, icon: 'wood_sword', max: 1 });
+  item('wood_sword', 'Wood Sword', '105:0', { flat: true, icon: 'wood_sword', max: 1, dmg: 4 });
   item('wood_hoe', 'Wood Hoe', '106:0', { flat: true, icon: 'wood_hoe', tool: 'hoe', tier: 1, max: 1 });
   block('fence', 'Fence', '85:0', { ...axe, shape: 'fence', hard: 500, tex: 'wood' });
   block('ladder', 'Ladder', '65:0', { ...axe, shape: 'ladder', hard: 200 });
@@ -135,9 +154,44 @@ function item(key, name, code, o) { const i = { key, name, code, ...o }; ITEMS.p
   flat('raw_fish', 'Raw Fish', '349:0', { food: 3 }); flat('cooked_fish', 'Cooked Fish', '350:0', { food: 9 }); flat('golden_apple', 'Golden Apple', '322:0', { food: 20, heal: 20 });
   flat('bucket', 'Bucket', '325:0', { max: 16 }); flat('water_bucket', 'Water Bucket', '326:0', { max: 1 }); flat('milk_bucket', 'Milk Bucket', '335:0', { max: 1, food: 6, left: 'bucket' });
   flat('shears', 'Shears', '359:0', { max: 1 }); flat('fishing_rod', 'Fishing Rod', '346:0', { max: 1 }); flat('boat', 'Boat', '333:0', { max: 1 });
+
+  // Volcanic, bamboo, autumn and glacier biomes
+  block('basalt', 'Basalt', '240:0', { ...pick, hard: 800, level: 1, tex: ['basalt', 'basalt_top', 'basalt_top'], axis: true });
+  block('ash', 'Ash', '241:0', { ...dig, snd: 'sand', hard: 200, falls: true });
+  block('obsidian', 'Obsidian', '49:0', { ...pick, hard: 2500, level: 3 });
+  block('magma', 'Magma', '242:0', { ...pick, hard: 500, emit: 10 });
+  block('bamboo', 'Bamboo', '243:0', { shape: 'bamboo', hard: 100, snd: 'plant', tool: 'axe' });
+  block('bamboo_planks', 'Bamboo Planks', '244:0', { ...axe, hard: 450 });
+  block('autumn_leaf', 'Autumn Leaf', '245:0', leaf);
+  block('red_autumn_leaf', 'Red Autumn Leaf', '246:0', leaf);
+  block('fallen_leaves', 'Fallen Leaves', '247:0', { shape: 'carpet', hard: 50, snd: 'plant', flat: true });
+  block('packed_ice', 'Packed Ice', '174:0', { ...pick, hard: 500, snd: 'glass' });
+  block('ice', 'Ice', '79:0', { ...pick, hard: 300, snd: 'glass' });
+  // Fire and explosives
+  block('tnt', 'TNT', '46:0', { hard: 50, snd: 'plant', tex: ['tnt_side', 'tnt_top', 'tnt_bottom'] });
+  block('tnt_lit', 'TNT', null, { hard: 50, snd: 'plant', tex: ['tnt_lit', 'tnt_top', 'tnt_bottom'], emit: 12 });
+  block('fire', 'Fire', null, { ...plant, hard: 0, snd: 'plant', emit: 15, harm: true, soft: true });
+  flat('flint', 'Flint', '318:0'); flat('flint_and_steel', 'Flint and Steel', '259:0', { max: 1 });
+  EGGS.forEach(([t, n], i) => flat('spawn_' + t, n + ' Spawn Egg', '383:' + i, { spawn: t }));
+  [['stone', 'Stone'], ['iron', 'Iron'], ['diamond', 'Diamond']].forEach(([k, n], i) => flat(k + '_sword', n + ' Sword', '268:' + (i + 1), { max: 1, dmg: 5 + i }));
+  flat('raw_meat', 'Raw Meat', '363:0', { food: 3 }); flat('cooked_meat', 'Cooked Meat', '364:0', { food: 8 });
+  // Red ore circuits
+  block('red_ore', 'Red Ore', '73:0', { ...pick, hard: 900, level: 2 });
+  flat('red_dust', 'Red Dust', '331:0');
+  block('signal_block', 'Signal Block', '152:0', { ...pick, hard: 500, emit: 4 });
+  block('signal_torch', 'Signal Torch', '76:0', { shape: 'torch', hard: 50, snd: 'wood', emit: 7 });
+  block('signal_torch_off', 'Signal Torch', null, { shape: 'torch', hard: 50, snd: 'wood' });
+  block('repeater', 'Repeater', '356:0', { ...pick, shape: 'repeater', hard: 50, tex: ['stone', 'repeater', 'stone'] });
+  block('repeater_on', 'Repeater', null, { ...pick, shape: 'repeater', hard: 50, tex: ['stone', 'repeater_on', 'stone'] });
+  block('piston', 'Piston', '33:0', { ...pick, shape: 'piston', hard: 500, tex: 'piston_side' });
+  block('sticky_piston', 'Sticky Piston', '29:0', { ...pick, shape: 'piston', hard: 500, tex: 'sticky_side' });
+  block('piston_head', 'Piston', null, { ...pick, shape: 'piston_head', hard: 500, tex: 'piston_top' });
+  block('note_block', 'Note Block', '25:0', { ...axe, hard: 400 });
+  block('checkpoint', 'Checkpoint', '1001:0', { hard: Infinity, snd: 'glass', emit: 10 });
+  block('finish', 'Finish', '1002:0', { hard: Infinity, snd: 'glass', emit: 12 });
 }
 
-const DROPS = { [ID.door_top]: ID.door_bottom, [ID.lamp_on]: ID.lamp_off, [ID.crystal_lamp_on]: ID.crystal_lamp, [ID.furnace_on]: ID.furnace, [ID.farmland]: ID.dirt, [ID.farmland_wet]: ID.dirt };
+const DROPS = { [ID.door_top]: ID.door_bottom, [ID.lamp_on]: ID.lamp_off, [ID.crystal_lamp_on]: ID.crystal_lamp, [ID.furnace_on]: ID.furnace, [ID.farmland]: ID.dirt, [ID.farmland_wet]: ID.dirt, [ID.tnt_lit]: ID.tnt, [ID.signal_torch_off]: ID.signal_torch, [ID.repeater_on]: ID.repeater };
 const ITEM_OF = {}; // block id -> item key
 for (const i of ITEMS) if (i.block) ITEM_OF[i.block] = i.key;
 for (const k in DROPS) ITEM_OF[k] = ITEM_OF[DROPS[k]];
@@ -161,6 +215,9 @@ function dropsOf(c) {
     case ID.carrot_crop: return [['carrot', ripe ? r(2, 4) : 1]];
     case ID.tall_grass: return Math.random() < 0.3 ? [['tall_grass', 1], ['wheat_seeds', 1]] : [['tall_grass', 1]];
     case ID.leaf: return Math.random() < 0.1 ? [['leaf', 1], ['apple', 1]] : [['leaf', 1]];
+    case ID.red_ore: return [['red_dust', r(4, 5)]];
+    case ID.piston_head: return [];
+    case ID.gravel: return Math.random() < 0.15 ? [['flint', 1]] : [['gravel', 1]];
   }
   return ITEM_OF[b.id] ? [[ITEM_OF[b.id], 1]] : [];
 }
@@ -168,6 +225,10 @@ function dropsOf(c) {
 // Fast lookups for the mesher and the light pass
 const OPAQUE = new Uint8Array(256), EMIT = new Uint8Array(256), DIM = new Uint8Array(256);
 for (const b of BLOCKS) { OPAQUE[b.id] = b.opaque ? 1 : 0; EMIT[b.id] = b.emit || 0; DIM[b.id] = b.leaf ? 2 : b.wet ? 2 : b.opaque ? 99 : 0; }
+// What fire can catch: wood, leaves, plants, wool and explosives
+const FLAME = new Uint8Array(256);
+for (const b of BLOCKS) FLAME[b.id] = b.leaf || (b.plant && !b.waterlogged && b.key !== 'fire') || /(^|_)(log|wool)$|^carpet_|^wood(_slab|_stair)?$/.test(b.key)
+  || ['tnt', 'bamboo', 'bamboo_planks', 'fallen_leaves', 'pink_petals', 'bookshelf', 'table', 'chair', 'fence', 'ladder', 'trapdoor'].includes(b.key) ? 1 : 0;
 
 // ---------- Shapes: boxes are [x0,y0,z0,x1,y1,z1] in block units ----------
 const FULL = [[0, 0, 0, 1, 1, 1]];
@@ -180,8 +241,11 @@ function arm(side, hw, y0, y1, s) {
   return [[a, y0, 0.5 + s, b, y1, 1], [0, y0, a, 0.5 - s, y1, b], [a, y0, 0, b, y1, 0.5 - s], [0.5 + s, y0, a, 1, y1, b]][side];
 }
 const legs = (d, top) => [-1, 1].flatMap(x => [-1, 1].map(z => [0.5 + x * d - 0.0625, 0, 0.5 + z * d - 0.0625, 0.5 + x * d + 0.0625, top, 0.5 + z * d + 0.0625]));
-const WIRED = new Set(['wire', 'lever', 'button', 'plate', 'door', 'trapdoor']);
-const wired = b => WIRED.has(b.shape) || b.id === ID.lamp_off || b.id === ID.lamp_on || b.id === ID.crystal_lamp || b.id === ID.crystal_lamp_on;
+const WIRED = new Set(['wire', 'lever', 'button', 'plate', 'door', 'trapdoor', 'repeater', 'piston']);
+const WIRED_IDS = new Set(['lamp_off', 'lamp_on', 'crystal_lamp', 'crystal_lamp_on', 'signal_block', 'signal_torch', 'signal_torch_off', 'note_block', 'tnt'].map(k => ID[k]));
+const wired = b => WIRED.has(b.shape) || WIRED_IDS.has(b.id);
+// a box that runs from a to b along direction d (the rest of the cell is inset by s)
+const along = (d, a, b, s = 0) => { const lo = [s, s, s], hi = [1 - s, 1 - s, 1 - s]; for (let k = 0; k < 3; k++) if (d[k]) { lo[k] = d[k] > 0 ? a : 1 - b; hi[k] = d[k] > 0 ? b : 1 - a; } return [...lo, ...hi]; };
 
 // near(side) returns the neighbouring cell on that side
 function shapeBoxes(b, m, near) {
@@ -225,6 +289,10 @@ function shapeBoxes(b, m, near) {
     case 'table': return [[0, 0.875, 0, 1, 1, 1], ...legs(0.4375, 0.875)];
     case 'chair': return [[0.125, 0.4375, 0.125, 0.875, 0.5625, 0.875], ...legs(0.3125, 0.4375), panel(m & 3, 0.125, 0.5625, 1, 0.125)];
     case 'plant': return [[0.15, 0, 0.15, 0.85, 0.85, 0.85]];
+    case 'bamboo': return [[0.375, 0, 0.375, 0.625, 1, 0.625]];
+    case 'repeater': { const [sx, , sz] = SIDES[m & 3], t = (k, h) => [0.4375 + sx * k, 0.125, 0.4375 + sz * k, 0.5625 + sx * k, h, 0.5625 + sz * k]; return [[0, 0, 0, 1, 0.125, 1], t(0.3, 0.4375), t(-0.3 + (m >> 2 & 3) * 0.1, 0.3125)]; } // tall pin points out, short pin shows the delay
+    case 'piston': { const d = DIRS[m & 7]; return m & 8 ? [along(d, 0, 0.75)] : [along(d, 0, 0.75, 0.03), along(d, 0.75, 1)]; }
+    case 'piston_head': { const d = DIRS[m & 7]; return [along(d, 0.75, 1), along(d, 0, 0.75, 0.375)]; }
   }
   return FULL;
 }
@@ -236,11 +304,14 @@ function solidBoxes(b, m, near) {
 
 // ---------- Recipes: [result, count, [ingredient, count]...] ----------
 const RECIPES = [
-  ['wood', 4, ['log', 1]], ['wood', 4, ['spruce_log', 1]], ['wood', 4, ['acacia_log', 1]], ['wood', 4, ['crystal_log', 1]], ['wood', 4, ['cherry_log', 1]],
+  ['wood', 4, ['log', 1]], ['wood', 4, ['spruce_log', 1]], ['wood', 4, ['acacia_log', 1]], ['wood', 4, ['crystal_log', 1]], ['wood', 4, ['cherry_log', 1]], ['bamboo_planks', 1, ['bamboo', 4]], ['stick', 2, ['bamboo', 2]],
   ['stick', 4, ['wood', 1]], ['wood_pickaxe', 1, ['wood', 3], ['stick', 1]], ['wood_axe', 1, ['wood', 3], ['stick', 1]], ['wood_shovel', 1, ['wood', 1], ['stick', 1]],
   ['wood_sword', 1, ['wood', 2], ['stick', 1]], ['wood_hoe', 1, ['wood', 2], ['stick', 1]],
   ['coal', 1, ['coal_ore', 1]], ['diamond', 1, ['diamond_ore', 1]], ['torch', 4, ['stick', 1], ['coal', 1]], ['lantern', 1, ['torch', 1], ['iron_ingot', 1]], ['crystal_lamp', 1, ['crystal', 1], ['signal_wire', 2]],
   ['furnace', 1, ['cobblestone', 8]], ['chest', 1, ['wood', 8]],
+  ['signal_wire', 2, ['red_dust', 1]], ['signal_block', 1, ['red_dust', 9]], ['red_dust', 9, ['signal_block', 1]], ['signal_torch', 1, ['stick', 1], ['red_dust', 1]],
+  ['repeater', 1, ['signal_torch', 2], ['red_dust', 1], ['stone', 3]], ['piston', 1, ['wood', 3], ['cobblestone', 4], ['iron_ingot', 1], ['red_dust', 1]], ['sticky_piston', 1, ['piston', 1], ['clay', 1]], ['note_block', 1, ['wood', 8], ['red_dust', 1]],
+  ['flint_and_steel', 1, ['flint', 1], ['iron_ingot', 1]], ['stone_sword', 1, ['cobblestone', 2], ['stick', 1]], ['iron_sword', 1, ['iron_ingot', 2], ['stick', 1]], ['diamond_sword', 1, ['diamond', 2], ['stick', 1]], ['tnt', 1, ['sand', 4], ['coal', 4], ['flint', 1]], ['packed_ice', 1, ['ice', 4]],
   ...[['stone', 'cobblestone'], ['iron', 'iron_ingot'], ['diamond', 'diamond']].flatMap(([k, m]) => [[k + '_pickaxe', 1, [m, 3], ['stick', 2]], [k + '_axe', 1, [m, 3], ['stick', 2]], [k + '_shovel', 1, [m, 1], ['stick', 2]], [k + '_hoe', 1, [m, 2], ['stick', 2]]]),
   ['bucket', 1, ['iron_ingot', 3]], ['shears', 1, ['iron_ingot', 2]], ['fishing_rod', 1, ['stick', 3], ['white_wool', 1]], ['boat', 1, ['wood', 5]], ['bread', 1, ['wheat', 3]], ['golden_apple', 1, ['apple', 1], ['gold_ingot', 4]],
   ...['iron', 'gold'].flatMap(k => [[k + '_block', 1, [k + '_ingot', 9]], [k + '_ingot', 9, [k + '_block', 1]]]), ['diamond_block', 1, ['diamond', 9]], ['diamond', 9, ['diamond_block', 1]],
@@ -255,8 +326,8 @@ const RECIPES = [
 ].map(([out, n, ...need]) => ({ out, n, need }));
 
 // Furnace: what turns into what, and how many items one piece of fuel cooks
-const SMELT = { iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
-const FUEL = { coal: 8, coal_ore: 8, crystal: 16, wood: 1, log: 2, spruce_log: 2, acacia_log: 2, cherry_log: 2, crystal_log: 2, stick: 0.5 };
+const SMELT = { raw_meat: 'cooked_meat', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', sand: 'glass', cobblestone: 'stone', raw_fish: 'cooked_fish', egg: 'fried_egg', clay: 'white_clay', log: 'coal', spruce_log: 'coal', acacia_log: 'coal', cherry_log: 'coal' };
+const FUEL = { bamboo: 0.25, bamboo_planks: 1, coal: 8, coal_ore: 8, crystal: 16, wood: 1, log: 2, spruce_log: 2, acacia_log: 2, cherry_log: 2, crystal_log: 2, stick: 0.5 };
 
 // Chests found in the world: [item, min, max, chance], picked by the structure number kept in the chest's meta
 const LOOT = [[],
@@ -264,8 +335,19 @@ const LOOT = [[],
   [['coal', 3, 10, .9], ['iron_ore', 2, 6, .7], ['torch', 4, 12, .8], ['stone_pickaxe', 1, 1, .4], ['gold_ore', 1, 3, .25], ['bread', 1, 2, .4]],
   [['iron_ingot', 2, 6, .8], ['gold_ingot', 1, 4, .5], ['diamond', 1, 2, .3], ['carrot', 1, 4, .4], ['bucket', 1, 1, .35], ['signal_wire', 4, 12, .5]],
   [['gold_ingot', 2, 7, .9], ['diamond', 1, 3, .5], ['golden_apple', 1, 1, .4], ['crystal_lamp', 1, 2, .4], ['iron_ingot', 1, 5, .6]],
-  [['boat', 1, 1, .5], ['raw_fish', 1, 4, .7], ['fishing_rod', 1, 1, .5], ['lantern', 1, 2, .5], ['iron_ingot', 1, 3, .5]]
+  [['boat', 1, 1, .5], ['raw_fish', 1, 4, .7], ['fishing_rod', 1, 1, .5], ['lantern', 1, 2, .5], ['iron_ingot', 1, 3, .5]],
+  [['diamond', 1, 3, .6], ['gold_ingot', 3, 8, .8], ['obsidian', 2, 6, .6], ['flint_and_steel', 1, 1, .5], ['tnt', 1, 3, .5], ['golden_apple', 1, 1, .3]], // 6 volcano fortress
+  [['gold_ingot', 2, 6, .8], ['diamond', 1, 2, .35], ['iron_ingot', 2, 5, .6], ['raw_fish', 2, 5, .6], ['boat', 1, 1, .3], ['golden_apple', 1, 1, .2]], // 7 shipwreck
+  [['bamboo', 4, 12, .8], ['diamond', 1, 2, .4], ['gold_ingot', 1, 4, .6], ['red_dust', 4, 10, .6], ['sticky_piston', 1, 1, .3]], // 8 bamboo temple
+  [['diamond', 2, 5, .8], ['gold_block', 1, 2, .5], ['golden_apple', 1, 2, .5], ['red_dust', 6, 16, .7], ['iron_sword', 1, 1, .4]] // 9 pyramid treasure
 ];
-const FEED = { cow: 'wheat', sheep: 'wheat', chicken: 'wheat_seeds', duck: 'wheat_seeds', rabbit: 'carrot', deer: 'apple' };
+// Villager jobs: [name key, robe colour, wanted item, count, given item, count]; gold is what they pay and ask for
+const VILLAGER_JOBS = [['farmer', [150, 110, 60], 'wheat', 10, 'gold_ingot', 1], ['fisher', [60, 120, 170], 'raw_fish', 6, 'gold_ingot', 1], ['butcher', [236, 232, 220], 'raw_meat', 6, 'gold_ingot', 1],
+  ['smith', [70, 70, 80], 'gold_ingot', 5, 'diamond', 1], ['cleric', [150, 60, 160], 'gold_ingot', 2, 'golden_apple', 1], ['engineer', [190, 50, 50], 'gold_ingot', 1, 'red_dust', 8]];
+// What an animal leaves when it dies: [item, min, max]
+const MOB_DROPS = { chicken: [['raw_meat', 1, 1]], cow: [['raw_meat', 1, 3]], sheep: [['raw_meat', 1, 2], ['white_wool', 1, 1]], deer: [['raw_meat', 1, 3]], goat: [['raw_meat', 1, 2]], rabbit: [['raw_meat', 0, 1]],
+  duck: [['raw_meat', 1, 1]], fish: [['raw_fish', 1, 1]], penguin: [['raw_fish', 0, 1]], panda: [['bamboo', 1, 3]], turtle: [['seagrass', 1, 2]], lizard: [['coal', 0, 1]],
+  shade: [['coal', 0, 2], ['iron_ingot', 0, 1]], spider: [['white_wool', 0, 2], ['flint', 0, 1]], ember: [['coal', 1, 2], ['flint', 0, 1]] };
+const FEED = { cow: 'wheat', sheep: 'wheat', chicken: 'wheat_seeds', duck: 'wheat_seeds', rabbit: 'carrot', deer: 'apple', panda: 'bamboo', fox: 'egg', penguin: 'raw_fish', lizard: 'coal', goat: 'wheat', turtle: 'seagrass', bee: 'flower_yellow' };
 
 const ACHIEVEMENTS = ['iron_age', 'harvest', 'breeder', 'angler', 'sailor', 'treasure', 'first_break', 'first_place', 'builder_100', 'diamond_miner', 'deep_diver', 'sky_high', 'first_day_cycle', 'first_swim'];

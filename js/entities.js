@@ -48,6 +48,24 @@ const MODELS = (() => {
   const crab = H('shell', [214, 72, 44]), claw = H('shell', [226, 92, 54]), crabLeg = H('skin', [182, 54, 34]), stalk = H('plain', BK, [[0, 1, 16, 9, [206, 70, 44]]]);
   const fish = H('scale', [244, 146, 44], [(x, y) => (x === 2 || x === 5) && y < 4 ? WH : null]), fin = H('hair', [226, 104, 30]);
   const plank = H('plank', [186, 134, 78]), dark = H('plank', [138, 92, 50]);
+  // Panda, fox, penguin, magma lizard
+  const PB = [30, 28, 32], panda = H('fur', WH), pandaB = H('fur', PB), pandaFace = H('fur', WH, [[1, 2, 3, 3, PB], [5, 2, 3, 3, PB], [2, 3, 1, 1, WH], [6, 3, 1, 1, WH], [4, 5, 1, 1, BK]]);
+  const foxO = H('fur', [226, 122, 46]), foxW = H('fur', [246, 240, 230]), foxFace = H('fur', [226, 122, 46], [[1, 1, 1, 1, BK], [4, 1, 1, 1, BK], [0, 3, 6, 2, [246, 240, 230], 1]]), foxLeg = H('fur', [50, 40, 40]), foxTail = H('fur', [226, 122, 46], [[0, 11, 16, 5, [246, 240, 230], 1]]);
+  const peng = H('feather', [34, 34, 44]), pengBelly = H('feather', [34, 34, 44], [[1, 1, 4, 9, [240, 238, 232], 1]]), pengFace = H('feather', [34, 34, 44], [[1, 2, 1, 1, WH], [3, 2, 1, 1, WH], [1, 3, 3, 2, [240, 238, 232], 1]]), orange = H('skin', [244, 150, 40]);
+  const glowSpot = (x, y, r) => r(x, y) > .78 ? [255, 160, 50] : null, liz = H('blotch', [70, 30, 24], [glowSpot]), lizFace = H('blotch', [70, 30, 24], [[0, 0, 1, 1, [255, 220, 90]], [3, 0, 1, 1, [255, 220, 90]]]);
+  // Butterfly, firefly, goat, bee, turtle
+  const bWing = H('plain', [240, 140, 40], [(x, y) => x % 5 === 0 || y % 5 === 0 ? [30, 26, 34] : null, (x, y) => (x + y) % 7 === 3 ? WH : null]), bBody = H('plain', [40, 34, 40]);
+  const fly = H('plain', [230, 250, 110]), flyWing = H('plain', [180, 190, 200]);
+  const goat = H('hair', [226, 220, 204]), goatFace = H('hair', [226, 220, 204], [[0, 2, 1, 1, [200, 150, 60]], [4, 2, 1, 1, [200, 150, 60]], [1, 4, 3, 2, [196, 160, 150], 1]]), goatHorn = H('skin', [120, 104, 86]), goatLeg = H('hair', [196, 188, 170], [[0, 6, 16, 2, [70, 60, 56], 1]]);
+  const bee = H('plain', [240, 196, 50], [(x, y) => (x & 3) < 2 ? [40, 30, 30] : null]), beeFace = H('plain', [40, 30, 30], [[0, 0, 1, 1, WH], [2, 0, 1, 1, WH]]), beeWing = H('plain', [220, 236, 250]);
+  // Hostile: shade, spider, ember
+  const shadeB = H('cloth', [44, 34, 64]), shadeFace = H('cloth', [44, 34, 64], [[1, 3, 2, 1, [190, 130, 255]], [5, 3, 2, 1, [190, 130, 255]], [2, 6, 4, 1, [24, 18, 36]]]);
+  const spiderB = H('hair', [52, 40, 40]), spiderFace = H('hair', [52, 40, 40], [[1, 1, 1, 1, [230, 40, 40]], [4, 1, 1, 1, [230, 40, 40]], [2, 2, 1, 1, [230, 40, 40]], [3, 2, 1, 1, [230, 40, 40]]]), spiderLeg = H('hair', [40, 30, 30]);
+  const ember = H('blotch', [230, 100, 30], [(x, y, r) => r(x, y) > .75 ? [255, 222, 90] : null]), emberFace = H('blotch', [230, 100, 30], [[2, 3, 2, 2, [60, 20, 10]], [6, 3, 2, 2, [60, 20, 10]], [3, 7, 4, 1, [60, 20, 10]]]);
+  // Villager: robe colour by job, big nose, arms folded
+  const vSkin = H('skin', [200, 150, 110]), vFace = H('skin', [200, 150, 110], [[1, 2, 6, 1, [90, 60, 40]], [1, 3, 2, 1, WH], [2, 3, 1, 1, [60, 100, 50]], [5, 3, 2, 1, WH], [5, 3, 1, 1, [60, 100, 50]], [2, 7, 4, 1, [150, 100, 80]]]), vLeg = H('cloth', [70, 56, 46]);
+  const villager = c => { const robe = H('cloth', c, [[0, 0, 16, 2, c.map(v => v * .7)]]), arm = H('cloth', c.map(v => v * .8)); return [[0, 15, 0, 8, 18, 6, robe], [0, 29, 0, 8, 10, 8, vSkin, , vFace], [0, 27.5, -4.8, 2, 4, 1.6, vSkin], [0, 19, -3.8, 9, 3.5, 3, arm], [0, 19, -5.4, 4, 3, .4, vSkin], [-2, 6, 0, 3.5, 6, 3.5, vLeg, 'a'], [2, 6, 0, 3.5, 6, 3.5, vLeg, 'b']]; };
+  const shell = H('shell', [76, 140, 70], [(x, y) => (x % 4 === 0 || y % 4 === 0) ? [50, 96, 46] : null]), tSkin = H('skin', [156, 196, 110]), tFace = H('skin', [156, 196, 110], [[0, 1, 1, 1, BK], [2, 1, 1, 1, BK]]);
   // [x, y, z, w, h, d, texture, motion, face]: y is the centre, or the hip for legs
   const m = {
     chicken: [[0, 6, 0, 6, 6, 7, hen], [0, 4.5, -.5, 6.2, 3, 5, belly], [0, 10.5, -3.5, 4, 5, 4, hen, , henFace], [0, 14, -3.5, 1, 2, 3, comb], [0, 11, -6.2, 2, 1.2, 2, bird], [0, 9.5, -5.8, 1, 1.5, 1, comb], ...both(2.05, 11.5, -4.5, .6, 1, 1, eye), [0, 9, 4, 4, 4, 2, wing], [0, 11.5, 4.5, 3, 2, 1.5, tail],
@@ -62,18 +80,41 @@ const MODELS = (() => {
     duck: [[0, 4.5, 0, 6, 5, 8, duck], [0, 6, 4.5, 4, 2, 2, rump], [0, 9, -4, 4, 4, 4, duckHead], [0, 7, -4, 4.2, 1, 4.2, ring], [0, 8.5, -7, 2, 1, 2, bill], ...both(2.05, 9.8, -4.8, .4, 1, 1, eye), ...both(3.2, 5, .5, .8, 3, 5, rump), [-1.5, 2, 0, 1, 2, 1, bird, 'a'], [1.5, 2, 0, 1, 2, 1, bird, 'b']],
     crab: [[0, 3, 0, 8, 3, 6, crab], ...both(1.5, 5.5, -2.5, 1, 2, 1, stalk), ...both(5, 3.5, -3.5, 2, 2, 3, claw), ...both(5.4, 3.5, -5.6, .8, 2, 1.4, claw), [-4, 2.5, -1.5, 3, 1, 1, crabLeg, 'sa'], [4, 2.5, -1.5, 3, 1, 1, crabLeg, 'sb'], [-4, 2.5, .5, 3, 1, 1, crabLeg, 'sb'], [4, 2.5, .5, 3, 1, 1, crabLeg, 'sa'], [-4, 2.5, 2.5, 3, 1, 1, crabLeg, 'sa'], [4, 2.5, 2.5, 3, 1, 1, crabLeg, 'sb']],
     fish: [[0, 0, 0, 2, 4, 6, fish], [0, 2.5, 0, 1, 1, 3, fin], [0, .8, -2, 2.4, 1, 1, eye], [0, 0, 3, 1, 3, 3, fin, 't']],
+    panda: [[0, 11, 0, 12, 10, 16, panda], [0, 13, 0, 12.2, 3, 8, pandaB], [0, 14, -10, 9, 8, 6, panda, , pandaFace], [0, 11.5, -13.3, 4, 3, 1, panda], ...both(3.5, 19, -9.5, 2.4, 2.4, 1.4, pandaB),
+      [-3.5, 7, -5, 4, 7, 4, pandaB, 'a'], [3.5, 7, -5, 4, 7, 4, pandaB, 'b'], [-3.5, 7, 5, 4, 7, 4, pandaB, 'b'], [3.5, 7, 5, 4, 7, 4, pandaB, 'a']],
+    fox: [[0, 6, 0, 6, 5, 10, foxO], [0, 5, -1, 6.2, 2, 6, foxW], [0, 8, -6.5, 6, 5, 5, foxO, , foxFace], [0, 6.5, -9.8, 3, 2, 2, foxW], ...both(2, 11.5, -6, 2, 2, 1, foxLeg), [0, 7, 5, 4, 4, 8, foxTail, 't'],
+      [-1.5, 4, -3.5, 2, 4, 2, foxLeg, 'a'], [1.5, 4, -3.5, 2, 4, 2, foxLeg, 'b'], [-1.5, 4, 3.5, 2, 4, 2, foxLeg, 'b'], [1.5, 4, 3.5, 2, 4, 2, foxLeg, 'a']],
+    penguin: [[0, 7, 0, 6, 10, 5, peng, , pengBelly], [0, 14.5, -.5, 5, 5, 4.5, peng, , pengFace], [0, 13.8, -3.4, 1.6, 1, 2, orange], [-3.4, 9, 0, 1, 6, 3, peng, 'sa'], [3.4, 9, 0, 1, 6, 3, peng, 'sb'],
+      [-1.4, 2, -.5, 2, 2, 3, orange, 'a'], [1.4, 2, -.5, 2, 2, 3, orange, 'b']],
+    lizard: [[0, 2, 0, 4, 2.5, 9, liz], [0, 2.5, -5.5, 3.5, 2.5, 3, liz, , lizFace], [0, 2, 4, 2, 1.5, 6, liz, 't'], [-2.6, 1.2, -2.5, 2, 1, 1.2, liz, 'sa'], [2.6, 1.2, -2.5, 2, 1, 1.2, liz, 'sb'], [-2.6, 1.2, 2.5, 2, 1, 1.2, liz, 'sb'], [2.6, 1.2, 2.5, 2, 1, 1.2, liz, 'sa']],
+    butterfly: [[0, 0, 0, .8, .8, 4, bBody], [-2, .3, 0, 3.4, .3, 4, bWing, 'sa'], [2, .3, 0, 3.4, .3, 4, bWing, 'sb']],
+    firefly: [[0, 0, 0, 1, 1, 2, fly], [-.8, .7, 0, 1.4, .2, 1.4, flyWing, 'sa'], [.8, .7, 0, 1.4, .2, 1.4, flyWing, 'sb']],
+    goat: [[0, 12, 0, 8, 8, 13, goat], [0, 17, -8, 5, 6, 6, goat, , goatFace], ...both(1.6, 21.5, -7, 1, 4, 1, goatHorn), [0, 13, -10.2, 1.5, 3, 1.5, goat], [0, 15, 6.8, 2, 2, 1, goat],
+      [-2.5, 8, -4, 2.5, 8, 2.5, goatLeg, 'a'], [2.5, 8, -4, 2.5, 8, 2.5, goatLeg, 'b'], [-2.5, 8, 4, 2.5, 8, 2.5, goatLeg, 'b'], [2.5, 8, 4, 2.5, 8, 2.5, goatLeg, 'a']],
+    bee: [[0, 0, 0, 3, 3, 4, bee], [0, 0, -2.3, 2.6, 2.6, 1, beeFace, , beeFace], [0, 0, 2.5, .6, .6, 1, beeFace], [-1.5, 1.8, .3, 2.4, .2, 2, beeWing, 'sa'], [1.5, 1.8, .3, 2.4, .2, 2, beeWing, 'sb']],
+    turtle: [[0, 2.6, 0, 9, 3, 10, shell], [0, 1.2, 0, 8, 1.4, 9, tSkin], [0, 2, -6, 3, 2.5, 3, tSkin, , tFace], [-5, 1, -3, 3, 1, 2, tSkin, 'sa'], [5, 1, -3, 3, 1, 2, tSkin, 'sb'], [-4.5, 1, 3.5, 2, 1, 2, tSkin, 'sb'], [4.5, 1, 3.5, 2, 1, 2, tSkin, 'sa']],
+    shade: [[0, 19, 0, 8, 12, 4, shadeB], [0, 29, 0, 8, 8, 8, shadeB, , shadeFace], [-6, 24.5, 0, 3, 12, 3, shadeB, 'a'], [6, 24.5, 0, 3, 12, 3, shadeB, 'b'], [-2, 13, 0, 3.6, 13, 3.6, shadeB, 'b'], [2, 13, 0, 3.6, 13, 3.6, shadeB, 'a']],
+    spider: [[0, 5, 3, 9, 6, 9, spiderB], [0, 5.5, -4, 6, 5, 5, spiderB, , spiderFace], ...[-2.5, -.5, 1.5, 3.5].flatMap((z, i) => [[-6.5, 4.5, z, 8, 1, 1, spiderLeg, i & 1 ? 'sa' : 'sb'], [6.5, 4.5, z, 8, 1, 1, spiderLeg, i & 1 ? 'sb' : 'sa']])],
+    ember: [[0, 5, 0, 10, 10, 10, ember, , emberFace], [0, 10.5, 0, 6, 1.5, 6, ember]],
     boat: [[0, 1.5, 0, 16, 3, 26, dark], ...both(8.5, 5, 0, 2, 7, 28, plank), [0, 5, -13, 15, 7, 2, plank], [0, 5, 13, 15, 7, 2, plank], [0, 5, 6, 15, 1.5, 4, dark]]
   };
+  m.villager = villager(VILLAGER_JOBS[0][1]); m.villager.jobs = VILLAGER_JOBS.map(j => villager(j[1]));
   m.sheep.shorn = m.sheep.map(b => b[6] === wool ? [b[0], b[1], b[2], b[3] - 2, b[4] - 1.5, b[5] - 1.5, shorn] : b);
   return m;
 })();
-const SPEED = { chicken: .02, cow: .015, sheep: .015, deer: .035, rabbit: .04, frog: .035, duck: .018, crab: .015, fish: .03 };
-const HOPS = { rabbit: 1, frog: 1 }, SIZE = { cow: [.4, 1.3], deer: [.35, 1.5], sheep: [.35, 1.2] };
+const SPEED = { chicken: .02, cow: .015, sheep: .015, deer: .035, rabbit: .04, frog: .035, duck: .018, crab: .015, fish: .03,
+  panda: .012, fox: .04, penguin: .016, lizard: .025, butterfly: .025, firefly: .012, goat: .022, bee: .03, turtle: .008, villager: .018, shade: .045, spider: .06, ember: .05 };
+const HOPS = { rabbit: 1, frog: 1, ember: 1 }, SIZE = { cow: [.4, 1.3], deer: [.35, 1.5], sheep: [.35, 1.2], panda: [.45, 1.2], goat: [.35, 1.3], penguin: [.25, 1], turtle: [.35, .45], butterfly: [.12, .2], firefly: [.08, .15], bee: [.12, .25], villager: [.3, 1.9], shade: [.3, 1.9], spider: [.55, .65], ember: [.35, .7] };
+const FLY = { butterfly: 1, firefly: 1, bee: 1 }, GLOW = { lizard: 1, firefly: 1, ember: 1 }; // fliers hover over the ground, glowing ones light themselves
+
+const MOB_HP = { chicken: 4, rabbit: 3, frog: 3, duck: 4, crab: 6, fish: 3, butterfly: 1, firefly: 1, bee: 3, lizard: 6, fox: 8, penguin: 6, turtle: 12, sheep: 8, cow: 10, deer: 10, goat: 10, panda: 20, villager: 20, shade: 20, spider: 16, ember: 10 };
+const HOSTILE = { shade: 3, spider: 2, ember: 0 }; // melee damage; the ember blows up instead
 
 function stepMob(w, m) {
-  m.px = m.x; m.py = m.y; m.pz = m.z;
+  m.px = m.x; m.py = m.y; m.pz = m.z; if (m.dying > 0) return;
   const cell = w.get(Math.floor(m.x), Math.floor(m.y + 0.1), Math.floor(m.z)); if (cell < 0) return;
-  const wet = isWet(cell), turn = () => { if (Math.random() < 0.02) m.yaw += (Math.random() - 0.5) * 180; }, a = (m.yaw + (m.type === 'crab' ? 90 : 0)) * Math.PI / 180, dx = Math.sin(a) * SPEED[m.type], dz = -Math.cos(a) * SPEED[m.type];
+  const wet = isWet(cell), turn = () => { if (Math.random() < 0.02) m.yaw += (Math.random() - 0.5) * 180; }, a = (m.yaw + (m.type === 'crab' ? 90 : 0)) * Math.PI / 180, k = SPEED[m.type] * (m.run > 0 ? 2 : 1) * (m.bot || 1) * (m.type === 'turtle' && wet ? 3 : m.type === 'penguin' && [ID.ice, ID.packed_ice].includes(w.block(Math.floor(m.x), Math.floor(m.y - .1), Math.floor(m.z)).id) ? 2.5 : 1), dx = Math.sin(a) * k, dz = -Math.cos(a) * k;
+  if (m.run > 0) m.run--;
   if (m.type === 'fish' && wet) {
     turn(); if (Math.random() < 0.02) m.vy = (Math.random() - 0.5) * 0.02; m.walk += 0.3;
     if (isWet(Math.max(0, w.get(Math.floor(m.x + dx * 8), Math.floor(m.y + m.vy + 0.2), Math.floor(m.z + dz * 8))))) { m.x += dx; m.y += m.vy; m.z += dz; } else { m.yaw += 150 + Math.random() * 60; m.vy = 0; }
@@ -81,6 +122,13 @@ function stepMob(w, m) {
   }
   const [r, h] = SIZE[m.type] || [.22, .7], hit = (x, y, z) => w.hits(x, y, z, r, h), float = wet && m.type !== 'fish';
   if (hit(m.x, m.y, m.z)) { m.y += 0.1; return; } // a block was placed on it
+  if (Math.abs(m.kx || 0) + Math.abs(m.kz || 0) > .005) { if (!hit(m.x + m.kx, m.y, m.z + m.kz)) { m.x += m.kx; m.z += m.kz; } m.kx *= .7; m.kz *= .7; } // knockback
+  if (FLY[m.type]) { // keeps one to three blocks over the ground or water
+    turn(); m.walk += 1.3; let g = 0; for (; g < 6; g++) { const c = w.get(Math.floor(m.x), Math.floor(m.y) - g - 1, Math.floor(m.z)); if (c < 0 || !blk(c).walk || isWet(c)) break; }
+    m.vy = Math.max(-.02, Math.min(.02, (m.vy || 0) + (g < 1 ? .003 : g > 2 ? -.002 : (Math.random() - .5) * .003)));
+    if (!hit(m.x + dx, m.y + m.vy, m.z + dz)) { m.x += dx; m.y += m.vy; m.z += dz; } else { m.yaw += 120 + Math.random() * 120; m.vy = .01; }
+    return;
+  }
   m.vy = float ? Math.min(0.03, m.vy + 0.006) : Math.max(-0.3, m.vy - 0.005);
   let ground = false;
   if (hit(m.x, m.y + m.vy, m.z)) { if (m.vy < 0) { ground = true; for (let i = 0; i < 30 && !hit(m.x, m.y - 0.01, m.z); i++) m.y -= 0.01; } m.vy = 0; } else m.y += m.vy;
@@ -90,19 +138,31 @@ function stepMob(w, m) {
     if (!hop) turn();
     m.pause = m.pause > 0 ? m.pause - 1 : !hop && Math.random() < 0.004 ? 60 + Math.random() * 160 | 0 : 0; if (m.pause) { m.walk = 0; return; }
     for (const [x, z] of [[dx, 0], [0, dz]]) {
-      const edge = ground && ![1, 2, 3].some(d => { const c = w.get(Math.floor(m.x + x * 12), Math.floor(m.y) - d, Math.floor(m.z + z * 12)); return c < 0 || !blk(c).walk || isWet(c); });
+      const edge = !m.chase && ground && ![1, 2, 3].some(d => { const c = w.get(Math.floor(m.x + x * 12), Math.floor(m.y) - d, Math.floor(m.z + z * 12)); return c < 0 || !blk(c).walk || isWet(c); });
       if (edge) m.yaw += 180;
       else if (!hit(m.x + x, m.y, m.z + z)) { m.x += x; m.z += z; }
       else if (!hit(m.x + x, m.y + 0.55, m.z + z)) { m.x += x; m.z += z; m.y += 0.55; }
-      else if (ground && Math.random() < 0.3 && !hit(m.x + x, m.y + 1.05, m.z + z)) { m.vy = 0.135; }
+      else if (m.type === 'spider') m.vy = 0.08; // climbs walls
+      else if (ground && Math.random() < (m.type === 'goat' || m.chase ? 1 : 0.3) && !hit(m.x + x, m.y + 1.05, m.z + z)) { m.vy = 0.135; }
       else m.yaw += 90 + Math.random() * 180;
     }
     m.walk += 0.25;
+    if (m.type === 'goat' && ground && Math.random() < 0.006) m.vy = 0.19; // goats leap now and then
   }
 }
 
+const REACH = new Map();
+function reach(m) { // [half width, height] of the box you can hit, measured from the model, in blocks
+  const model = MODELS[m.type]; let box = REACH.get(model);
+  if (!box) {
+    let r = 0, top = 0; for (const [px, py, pz, w, h, d, , mo] of model) { r = Math.max(r, Math.abs(px) + w / 2, Math.abs(pz) + d / 2); top = Math.max(top, mo === 'a' || mo === 'b' ? py : py + h / 2); }
+    box = [Math.max(.3, r / 16 * .85 + .1), Math.max(.4, top / 16 + .1)]; REACH.set(model, box);
+  }
+  const k = m.baby > 0 ? 16 / 29 : 1; return [Math.max(.3, box[0] * k), Math.max(.4, box[1] * k)];
+}
 function drawMob(o, m, x, y, z, light) { // x, y, z relative to the camera, light is [sky, block]
-  const sw = Math.sin(m.walk) * 0.6, base = M4.mul(M4.move(x, y, z, m.baby > 0 ? 1 / 29 : 1 / 16), M4.ry(-m.yaw * Math.PI / 180)), model = MODELS[m.type];
+  const sw = Math.sin(m.walk) * 0.6, model = MODELS[m.type].jobs?.[m.job | 0] || MODELS[m.type]; o.red = m.hit > 0; // hurt animals flash red
+  let base = M4.mul(M4.move(x, y, z, m.baby > 0 ? 1 / 29 : 1 / 16), M4.ry(-m.yaw * Math.PI / 180)); if (m.dying > 0) base = M4.mul(base, M4.rz((1 - m.dying / 20) * Math.PI / 2)); // dead animals tip over
   for (const [px, py, pz, w, h, d, tex, mo, face = tex] of m.shorn > 0 && model.shorn || model) {
     let t = base, y0 = py - h / 2;
     if (mo === 'a' || mo === 'b') { t = M4.chain(base, M4.move(px, py, pz), M4.rx(mo === 'a' ? sw : -sw)); o.box(-w / 2, -h, -d / 2, w / 2, 0, d / 2, tex, t, light); continue; }
@@ -110,6 +170,7 @@ function drawMob(o, m, x, y, z, light) { // x, y, z relative to the camera, ligh
     if (mo) { t = M4.chain(base, M4.move(px, py, pz), M4.rz((mo === 'sa' ? sw : -sw) * 0.5)); o.box(-w / 2, -h / 2, -d / 2, w / 2, h / 2, d / 2, tex, t, light); continue; }
     o.box(px - w / 2, y0, pz - d / 2, px + w / 2, y0 + h, pz + d / 2, tex, t, light, face);
   }
+  o.red = false;
 }
 
 // ---------- Player characters: colours plus a few extra head boxes ----------

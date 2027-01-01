@@ -4,12 +4,13 @@ const $ = s => document.querySelector(s);
 const SPLASHES = ['100% Handmade!', 'Apples Are Real!', 'Try Flying!', 'Stacks of 64!', 'Fall Damage Included!', 'Chickens Are Innocent!', 'Beware of Dungeons!', 'Pick Your Seed!', 'Cozy Mode On!', 'Collect Achievements!', 'Press F to Fly!', 'Press R to Eat!', 'Try /gamemode!', 'Structures Are Hidden!', 'The Light Block Glows!', 'Not Real, But Cozy!', 'Block by Block!', 'Now in Your Browser!'];
 
 const UI = {
-  cur: null, held: null, make: { mode: 'survival', type: 'perlin' }, seen: {},
+  cur: null, held: null, make: { mode: 'survival', type: 'perlin', biome: 'plains' }, seen: {},
 
   show(id) {
     this.cur = id;
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
     document.body.classList.toggle('playing', !!G.live);
+    if (id === 'games') this.games(); if (id === 'pause') $('#p-restart').hidden = !G.game;
     if (id === 'worlds') this.worlds(); if (id === 'settings') this.settings(); if (id === 'achievements') this.achievements(); if (id === 'skins') $('#k-name').textContent = SKINS[Settings.v.skin].name;
     if (id !== 'inventory') { $('#held').hidden = true; this.box = null; }
   },
@@ -51,6 +52,7 @@ const UI = {
   openInventory(box = null, kind = '') {
     const c = G.meta.mode === 'creative'; this.show('inventory'); this.creative = c; this.box = box; this.boxEls = [];
     $('#i-title').textContent = box ? itemName(ITEM[kind].name) : T(c ? 'creative_inventory' : 'survival_inventory'); $('#i-find').hidden = $('#i-body').hidden = !!box; this.openBox(box); $('#i-find').placeholder = T('search'); $('#i-find').value = ''; $('#i-tip').textContent = '';
+    $('#i-tabs').hidden = !c || !!box; if (c) this.tabs();
     $('#i-grid').hidden = !c; $('#i-craft').hidden = c; $('#i-pack').hidden = c; this.find(''); $('#i-body').scrollTop = 0;
     for (const [id, list] of [['#i-pack', G.pack], ['#i-hot', G.hot]]) { $(id).textContent = ''; list.forEach((s, i) => { const e = this.slot(s); this.wire(e, list, i); $(id).append(e); }); }
     this.refresh();
@@ -61,9 +63,16 @@ const UI = {
     const left = document.createElement('div'); left.append(add(0, false, 'smelt_slot'), bar('flame'), add(1, false, 'fuel_slot')); e.append(left, bar('arrow'), add(2, true, 'result_slot'));
   },
   boxHud() { const b = this.box; for (const [e, l, i] of this.boxEls) this.fillSlot(e, l[i]); if (b.t !== 'furnace') return; $('#i-box .flame i').style.height = (b.max ? Math.max(0, b.burn) / b.max * 100 : 0) + '%'; $('#i-box .arrow i').style.width = b.cook / 3 + '%'; },
+  tabs() {
+    const bar = $('#i-tabs'); bar.textContent = ''; this.tab = this.tab || 'all';
+    for (const [t, icon] of TABS) {
+      const b = document.createElement('button'), img = new Image(); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === this.tab); img.src = Tex.icon(icon); img.alt = '';
+      b.append(img, T('tab_' + t)); b.onclick = () => { this.tab = t; Sfx.play('click'); this.tabs(); this.find($('#i-find').value); $('#i-body').scrollTop = 0; }; bar.append(b);
+    }
+  },
   find(q) {
     q = q.trim().toLocaleLowerCase(Lang.cur); const ok = i => !q || itemName(i.name).toLocaleLowerCase(Lang.cur).includes(q) || i.key.includes(q);
-    if (this.creative) { $('#i-grid').textContent = ''; for (const i of ITEMS) if (ok(i)) { const e = this.slot({ k: i.key }); e.onclick = ev => { if (ev.shiftKey) { const f = G.hot.indexOf(null); G.hot[f < 0 ? G.slot : f] = { k: i.key }; } else this.held = this.held ? null : { k: i.key }; Sfx.play('click'); this.refresh(ev); }; this.tip(e, () => ({ k: i.key })); $('#i-grid').append(e); } return; }
+    if (this.creative) { $('#i-grid').textContent = ''; for (const i of ITEMS) if (ok(i) && (q || this.tab === 'all' || tabOf(i) === this.tab)) { const e = this.slot({ k: i.key }); e.onclick = ev => { if (ev.shiftKey) { const f = G.hot.indexOf(null); G.hot[f < 0 ? G.slot : f] = { k: i.key }; } else this.held = this.held ? null : { k: i.key }; Sfx.play('click'); this.refresh(ev); }; this.tip(e, () => ({ k: i.key })); $('#i-grid').append(e); } return; }
     const box = $('#i-craft'); box.textContent = '';
     for (const r of RECIPES) if (ok(ITEM[r.out])) {
       const e = document.createElement('button'); e.type = 'button'; e.recipe = r; e.append(this.slot({ k: r.out, n: r.n }, 'div')); const n = document.createElement('span'); n.textContent = itemName(ITEM[r.out].name); e.append(n);
@@ -72,6 +81,21 @@ const UI = {
       e.onclick = ev => { if (!Inv.craft(r)) return Sfx.play('no'); Sfx.play('craft'); this.refresh(ev); }; box.append(e);
     }
     this.refresh();
+  },
+  games() {
+    const box = $('#g-list'); box.textContent = '';
+    for (const g of GAMES) {
+      const b = document.createElement('button'), rec = Mini.prog[g.id] || {}, open = Mini.open(g), img = new Image(), name = document.createElement('b'), st = document.createElement('i'), sub = document.createElement('span');
+      b.type = 'button'; b.className = 'gcard'; b.disabled = !open; img.src = `assets/covers/${g.id}.webp`; img.alt = ''; name.textContent = T('game_' + g.id);
+      st.textContent = '★'.repeat(rec.stars || 0) + '☆'.repeat(3 - (rec.stars || 0)); sub.textContent = !open ? T('gm_locked') : T('gdesc_' + g.kind) + (rec.best != null ? ` · ${T('gm_best')}: ${Mini.clock(rec.best)}` : '');
+      b.append(img, name, st, sub); b.onclick = () => Mini.play(g.id); box.append(b);
+    }
+  },
+  gameResult(q, win, stars, time, rec) {
+    this.show('gresult'); $('#r-title').textContent = T(win ? 'gm_win' : 'gm_lose'); $('#r-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    const lines = [`${T('gm_time')}: ${Mini.clock(time)}`]; if (q.kind === 'parkour' || q.kind === 'dropper') lines.push(`${T('gm_falls')}: ${q.fails}`); if (q.map.bots) lines.push(`${T('gm_outlasted')}: ${q.out}/${q.map.bots.length}`);
+    if (rec.best != null) lines.push(`${T('gm_best')}: ${Mini.clock(rec.best)}`); $('#r-info').textContent = lines.join('  ·  ');
+    const next = GAMES[GAMES.indexOf(GAME[q.id]) + 1]; this.nextGame = next && next.kind === q.kind && Mini.open(next) ? next.id : null; $('#r-next').hidden = !this.nextGame; $('#r-again').focus();
   },
   tip(e, s, text) { const f = () => { const v = s(); $('#i-tip').textContent = text ? text() : v ? itemName(ITEM[v.k].name) : ''; }; e.addEventListener('pointerenter', f); e.addEventListener('focus', f); },
   wire(e, list, i, out = false, label = '') { // left: pick up, drop or merge. right: half or one. shift: send to the other bag
@@ -83,6 +107,9 @@ const UI = {
         else { list[i] = null; if (!this.creative) { const other = list === G.hot ? G.pack : G.hot, left = Inv.add(s.k, s.n, [other]); if (left) list[i] = { k: s.k, n: left }; } }
       }
       else if (out) { if (!s) return; if (!h) { this.held = s; list[i] = null; } else if (!this.creative && h.k === s.k && h.n + s.n <= maxOf(s.k)) { h.n += s.n; list[i] = null; } else return; if (s.k === 'iron_ingot') Game.achieve('iron_age'); }
+      else if (this.creative && right && h) { // a copy goes down, the held stack stays in hand
+        if (!s) list[i] = boxed ? { k: h.k, n: 1 } : { k: h.k }; else if (boxed && s.k === h.k && s.n < maxOf(s.k)) s.n++; else return;
+      }
       else if (this.creative) { list[i] = h && (boxed ? { k: h.k, n: h.n || maxOf(h.k) } : { k: h.k }); this.held = s; }
       else if (right) {
         if (!h && s) { const n = Math.ceil(s.n / 2); this.held = { k: s.k, n }; s.n -= n; if (!s.n) list[i] = null; }
@@ -117,10 +144,10 @@ const UI = {
     }
   },
   // The link carries only the seed, so a friend starts the same untouched world
-  link: m => location.href.split('#')[0] + '#' + new URLSearchParams({ seed: m.seed, type: m.type, mode: m.mode, name: m.name }),
+  link: m => location.href.split('#')[0] + '#' + new URLSearchParams({ seed: m.seed, type: m.type, mode: m.mode, name: m.name, ...(m.biome ? { biome: m.biome } : {}) }),
   fromLink() {
     const q = new URLSearchParams(location.hash.slice(1)), seed = q.get('seed'); if (!seed) return; history.replaceState(null, '', location.href.split('#')[0]);
-    this.make.type = q.get('type') === 'flat' ? 'flat' : 'perlin'; this.make.mode = q.get('mode') === 'creative' ? 'creative' : 'survival'; $('#c-name').value = (q.get('name') || T('default_world')).slice(0, 24); $('#c-seed').value = seed.slice(0, 24); this.createLabels(); this.show('create'); this.toast(T('link_opened'));
+    this.make.type = WORLD_TYPES.includes(q.get('type')) ? q.get('type') : 'perlin'; this.make.biome = SOLO_BIOMES.includes(q.get('biome')) ? q.get('biome') : 'plains'; this.make.mode = q.get('mode') === 'creative' ? 'creative' : 'survival'; $('#c-name').value = (q.get('name') || T('default_world')).slice(0, 24); $('#c-seed').value = seed.slice(0, 24); this.createLabels(); this.show('create'); this.toast(T('link_opened'));
   },
   async copyLink() { const i = $('#o-link'); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); if (!document.execCommand('copy')) return; } this.toast(T('link_copied')); },
   async backup() {
@@ -130,10 +157,11 @@ const UI = {
   settings() {
     const v = Settings.v, S = [['music', x => Math.round(x * 100) + '%'], ['sound', x => Math.round(x * 100) + '%'], ['fov', x => x + '°'], ['dist', x => x], ['look', x => (+x).toFixed(1)], ['res', x => Math.round(x * 100) + '%']];
     for (const [k, f] of S) { const e = $('#s-' + k); e.value = v[k]; e.nextElementSibling.textContent = f(v[k]); e.oninput = () => { v[k] = +e.value; e.nextElementSibling.textContent = f(v[k]); Game.applySettings(); }; }
-    $('#s-swap').textContent = T('mouse') + ': ' + T(v.swap ? 'mouse_swap' : 'mouse_classic'); $('#s-clouds').textContent = T('clouds') + ': ' + T(v.clouds ? 'on' : 'off'); $('#s-lang').textContent = T('language') + ': ' + Lang.list.find(l => l[0] === Lang.cur)[1];
+    $('#s-peace').textContent = T('difficulty') + ': ' + T(v.peaceful ? 'peaceful' : 'normal');
+    $('#s-swap').textContent = T('mouse') + ': ' + T(v.swap ? 'mouse_swap' : 'mouse_classic'); $('#s-clouds').textContent = T('clouds') + ': ' + T(v.clouds ? 'on' : 'off'); $('#s-shader').textContent = T('shader') + ': ' + T(SHADERS[v.shader] || SHADERS[0]); $('#s-lang').textContent = T('language') + ': ' + Lang.list.find(l => l[0] === Lang.cur)[1];
   },
   achievements() { const u = $('#achlist'); u.textContent = ''; for (const a of ACHIEVEMENTS) { const l = document.createElement('li'), s = document.createElement('strong'); s.textContent = T(`ach_${a}_name`); l.append(s, T(`ach_${a}_desc`)); if (G.ach.has(a)) l.className = 'got'; u.append(l); } },
-  createLabels() { $('#c-mode').textContent = T('mode_' + this.make.mode); $('#c-type').textContent = T('type_' + this.make.type); $('#c-seed').placeholder = T('random_seed'); },
+  createLabels() { $('#c-mode').textContent = T('mode_' + this.make.mode); $('#c-type').textContent = T('type_' + this.make.type); $('#c-biome').hidden = this.make.type !== 'biome'; $('#c-biome').textContent = T('biome_label') + ' ' + T('bio_' + this.make.biome); $('#c-seed').placeholder = T('random_seed'); },
 
   logo() { // the title is a slice of the world: grass on top, dirt, then stone with a few ores
     const L = {
@@ -153,18 +181,21 @@ const UI = {
     document.addEventListener('click', e => { if (e.target.closest('.screen button') && !e.target.closest('#inventory')) Sfx.play('click'); });
     for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { Settings.save(); this.back = this.cur; this.show(b.dataset.go); };
     on('#s-back', () => { Settings.save(); this.show(G.live ? 'pause' : 'title'); });
-    on('#s-swap', () => { v.swap = !v.swap; resave(); }); on('#s-clouds', () => { v.clouds = !v.clouds; resave(); });
+    on('#s-peace', () => { v.peaceful = !v.peaceful; resave(); }); on('#s-swap', () => { v.swap = !v.swap; resave(); }); on('#s-clouds', () => { v.clouds = !v.clouds; resave(); }); on('#s-shader', () => { v.shader = ((v.shader | 0) + 1) % SHADERS.length; resave(); });
     on('#s-lang', () => { const i = Lang.list.findIndex(l => l[0] === Lang.cur); v.lang = Lang.list[(i + 1) % Lang.list.length][0]; Lang.set(v.lang); resave(); });
-    on('#t-play', () => this.show('worlds'));
+    on('#t-play', () => this.show('worlds')); on('#t-games', () => this.show('games'));
+    on('#p-restart', () => Mini.play(G.game.id)); on('#r-again', () => Mini.play(G.game.id)); on('#r-next', () => Mini.play(this.nextGame)); on('#r-menu', () => Game.quit());
     on('#w-new', () => { $('#c-name').value = T('default_world'); $('#c-seed').value = ''; this.createLabels(); this.show('create'); $('#c-name').select(); });
-    on('#c-back', () => this.show('worlds')); on('#c-mode', () => { this.make.mode = this.make.mode === 'survival' ? 'creative' : 'survival'; this.createLabels(); }); on('#c-type', () => { this.make.type = this.make.type === 'flat' ? 'perlin' : 'flat'; this.createLabels(); });
-    $('#create form').onsubmit = e => { e.preventDefault(); const s = $('#c-seed').value.trim(); Game.create($('#c-name').value.trim() || T('default_world'), s ? hashSeed(s) : Math.random() * 2147483647 | 0, this.make.mode, this.make.type); };
+    on('#c-back', () => this.show('worlds')); on('#c-mode', () => { this.make.mode = this.make.mode === 'survival' ? 'creative' : 'survival'; this.createLabels(); }); on('#c-type', () => { this.make.type = WORLD_TYPES[(WORLD_TYPES.indexOf(this.make.type) + 1) % WORLD_TYPES.length]; this.createLabels(); });
+    on('#c-biome', () => { this.make.biome = SOLO_BIOMES[(SOLO_BIOMES.indexOf(this.make.biome) + 1) % SOLO_BIOMES.length]; this.createLabels(); });
+    $('#create form').onsubmit = e => { e.preventDefault(); const s = $('#c-seed').value.trim(); Game.create($('#c-name').value.trim() || T('default_world'), s ? hashSeed(s) : Math.random() * 2147483647 | 0, this.make.mode, this.make.type, this.make.biome); };
     on('#o-copy', () => this.copyLink()); on('#o-save', () => this.backup()); on('#o-back', () => this.show('worlds')); on('#o-del', () => { $('#delname').textContent = this.victim.name; this.show('confirm'); $('#d-no').focus(); }); $('#o-link').onfocus = e => e.target.select();
     on('#w-load', () => $('#w-file').click()); $('#w-file').onchange = e => { this.load(e.target.files[0]); e.target.value = ''; };
     on('#d-no', () => this.show('worlds')); on('#d-yes', async () => { try { await Store.remove(this.victim.id); } catch { this.toast(T('save_failed'), 'bad'); } this.show('worlds'); });
     const skin = d => { v.skin = (v.skin + d + SKINS.length) % SKINS.length; Settings.save(); $('#k-name').textContent = SKINS[v.skin].name; }; on('#k-prev', () => skin(-1)); on('#k-next', () => skin(1));
     on('#p-go', () => Game.resume()); on('#p-quit', () => Game.quit()); on('#i-close', () => Game.resume()); on('#l-reload', () => location.reload()); on('#grab', () => Game.grab());
     $('#i-find').oninput = e => this.find(e.target.value);
+    $('#inventory').addEventListener('contextmenu', e => { if (e.target.id !== 'inventory' || !this.held) return; e.preventDefault(); if (this.creative) return; Game.throwItem(this.held.k, 1); if (!--this.held.n) this.held = null; Sfx.play('pop'); this.refresh(e); }); // right click outside throws one
     $('#inventory').addEventListener('pointermove', e => this.drag(e)); $('#inventory').addEventListener('click', e => { if (e.target.id === 'inventory' && this.held) { if (!this.creative) Game.throwItem(this.held.k, this.held.n); this.held = null; Sfx.play('pop'); this.refresh(); } }); // clicking outside throws the stack on the ground
     $('#sign form').onsubmit = e => { e.preventDefault(); Game.closeSign(); };
     $('#chat').onsubmit = e => { e.preventDefault(); const i = $('#chatin'), t = i.value.trim(); Game.closeChat(); if (t) Commands.say(t); };

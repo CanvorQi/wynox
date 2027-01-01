@@ -36,12 +36,12 @@ const Store = {
     const f = JSON.parse(text), m = f.meta; if (f.wynox !== 1 || !m || typeof m !== 'object' || !f.chunks) throw new Error('not a Wynox world');
     const num = (v, d = 0, a = -1e7, b = 1e7) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d, arr = v => Array.isArray(v) ? v : [], pos = v => arr(v).length === 3 ? v.map(q => num(q)) : null, key = k => /^-?\d{1,7},-?\d{1,7},\d{1,3}$/.test(k) || /^-?\d{1,7},\d{1,3},-?\d{1,7}$/.test(k);
     const at = pos(m.player?.at), v = m.player?.v || {}, out = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(m.name || 'World').slice(0, 24), seed: num(m.seed, 0, -2147483648, 2147483647) | 0, mode: m.mode === 'creative' ? 'creative' : 'survival', type: m.type === 'flat' ? 'flat' : 'perlin', played: Date.now(),
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(m.name || 'World').slice(0, 24), seed: num(m.seed, 0, -2147483648, 2147483647) | 0, mode: m.mode === 'creative' ? 'creative' : 'survival', type: WORLD_TYPES.includes(m.type) ? m.type : 'perlin', ...(m.type === 'biome' ? { biome: SOLO_BIOMES.includes(m.biome) ? m.biome : 'plains' } : {}), played: Date.now(),
       time: num(m.time, 60, 0, 360), slot: num(m.slot, 0, 0, 7) | 0, placed: num(m.placed, 0, 0) | 0, ach: arr(m.ach).filter(a => ACHIEVEMENTS.includes(a)), spawn: pos(m.spawn) || at, hot: cleanStacks(m.hot, 8), pack: cleanStacks(m.pack, 16),
       signs: arr(m.signs).filter(s => key(s?.[0]) && typeof s[1] === 'string').map(([k, t]) => [k, t.split('\n').slice(0, 4).map(l => l.slice(0, 15)).join('\n')]),
       boxes: arr(m.boxes).filter(b => key(b?.[0]) && ['chest', 'furnace'].includes(b[1]?.t)).map(([k, b]) => [k, { t: b.t, s: cleanStacks(b.s, b.t === 'chest' ? 24 : 3), burn: num(b.burn, 0, 0), max: num(b.max, 0, 0), cook: num(b.cook, 0, 0) }]),
       drops: arr(m.drops).filter(d => ITEM[d?.[0]]).slice(0, 256).map(d => [d[0], num(d[1], 1, 1, 64) | 0, num(d[2]), num(d[3]), num(d[4])]), boats: arr(m.boats).slice(0, 64).map(b => [0, 1, 2, 3].map(i => num(b?.[i]))),
-      mobs: arr(m.mobs).filter(q => Object.hasOwn(SPEED, q?.[0])).slice(0, 512).map(q => [q[0], num(q[1]), num(q[2]), num(q[3]), num(q[4], 0, 0)]), gone: arr(m.gone).filter(key), rain: [!!m.rain?.[0], num(m.rain?.[1], 9000, 0)]
+      mobs: arr(m.mobs).filter(q => Object.hasOwn(SPEED, q?.[0])).slice(0, 512).map(q => [q[0], num(q[1]), num(q[2]), num(q[3]), num(q[4], 0, 0), num(q[5], 0, 0, 9) | 0]), gone: arr(m.gone).filter(key), rain: [!!m.rain?.[0], num(m.rain?.[1], 9000, 0)]
     };
     if (at) out.player = { at, v: { yaw: num(v.yaw), pitch: num(v.pitch, 0, -1.55, 1.55), hp: num(v.hp, 20, 1, 20), food: num(v.food, 20, 0, 20), air: num(v.air, 10, 0, 10), fly: !!v.fly && out.mode === 'creative' } };
     const edits = new Map(), read = s => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return new Uint16Array(b.buffer, 0, b.length >> 1); };
@@ -54,7 +54,7 @@ const Store = {
 const cleanStacks = (l, size) => Array.from({ length: size }, (_, i) => { const s = Array.isArray(l) ? l[i] : null; if (!s || !Object.hasOwn(ITEM, s.k)) return null; return s.n === undefined ? { k: s.k } : { k: s.k, n: Math.min(64, Math.max(1, s.n | 0)) }; });
 
 const Settings = {
-  v: { lang: null, fov: 75, dist: matchMedia('(pointer:coarse)').matches ? 4 : 7, sound: 0.6, music: 0.35, clouds: true, swap: false, look: 1, res: 1, skin: 0 },
+  v: { lang: null, fov: 75, dist: matchMedia('(pointer:coarse)').matches ? 4 : 7, sound: 0.6, music: 0.35, clouds: true, swap: false, look: 1, res: 1, shader: 0, skin: 0, peaceful: false },
   load() { try { Object.assign(this.v, JSON.parse(localStorage.getItem('wynox.settings') || '{}')); } catch { /* storage blocked or damaged */ } },
   save() { try { localStorage.setItem('wynox.settings', JSON.stringify(this.v)); } catch { /* storage blocked */ } }
 };

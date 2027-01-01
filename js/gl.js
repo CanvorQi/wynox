@@ -169,18 +169,35 @@ const COMMON = `
 uniform vec3 uFog,uZen,uGlow,uSun;uniform float uDusk;uniform vec2 uRange;
 vec3 haze(vec3 d){float s=max(dot(normalize(d+vec3(0,.0001,0)),uSun),0.);return mix(uFog,uGlow,uDusk*s*s*s);}
 vec3 fogged(vec3 c,vec3 p){return mix(c,haze(p),smoothstep(uRange.x,uRange.y,uRange.y<20.?length(p):length(p.xz)));}
-vec3 lit(float s,float b,vec3 day){s=mix(s,s/(4.-3.*s),.55);b=mix(b,b/(4.-3.*b),.5);return max(day*s,vec3(1.08,.86,.6)*b)+vec3(.05,.045,.075);}`;
+vec3 lit(float s,float b,vec3 day){s=mix(s,s/(4.-3.*s),.55);b=mix(b,b/(4.-3.*b),.5);return max(day*s,vec3(1.08,.86,.6)*b)+vec3(.05,.045,.075);}
+uniform float uMode;
+vec3 sat(vec3 c,float k){return max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,k),0.);}
+vec3 tone(vec3 a,vec3 L){if(uMode<.5)return a*L;
+  float i=dot(L,vec3(.2126,.7152,.0722));vec3 h=a*L/max(i,.001);
+  if(uMode<1.5)return sat(h*max(floor(i*4.+.5)/4.,i*.45),1.2);
+  if(uMode<2.5)return sat(mix(h*min(i,.5)*vec3(.82,.84,1.12),h*max(i,.8)*vec3(1.05,1.,.95),smoothstep(.56,.64,i)),1.3);
+  vec3 c=mix(h*i*vec3(.86,.8,1.02),h*(.5+.5*i)*vec3(1.03,1.,.95),smoothstep(.3,.75,i))+h*.06;
+  c*=1.057;vec3 q=max(c-.7,0.);return sat(min(c,.7)+.3*q/(q+.3),1.06);}`;
+const SHADERS = ['shader_normal', 'shader_toon', 'shader_anime', 'shader_ashley'];
+const INK = [null, [.05, .04, .08, .9], [.16, .1, .2, .75], [1, 1, 1, .85]]; // outline rgb + strength per shader
+// Outlines from the depth buffer: 1/z is linear across a flat face, so its second difference only fires on creases and silhouettes.
+const INK_FS = `in vec2 vP;out vec4 o;uniform sampler2D uCol;uniform highp sampler2D uDep;uniform vec2 uPx;uniform vec4 uInk;uniform float uFar;
+float W(vec2 p){float d=texture(uDep,p).r*2.-1.;return (700.05-d*699.95)/70.;}
+void main(){vec2 p=vP*.5+.5;vec3 c=texture(uCol,p).rgb;
+  float z=W(p),l=W(p-vec2(uPx.x,0)),r=W(p+vec2(uPx.x,0)),b=W(p-vec2(0,uPx.y)),t=W(p+vec2(0,uPx.y));
+  float e=(abs(l+r-2.*z)+abs(b+t-2.*z))/z;float n=1./max(z,max(max(l,r),max(b,t)));
+  e=smoothstep(.0012,.003,e)*(1.-smoothstep(uFar*.25,uFar*.6,n));o=vec4(mix(c,uInk.rgb,e*uInk.a),1.);}`;
 
 const GL = {
   init(cv) {
     const gl = this.gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); this.cv = cv;
     if (!gl) return false;
     const H = '#version 300 es\nprecision highp float;precision highp int;precision mediump sampler2DArray;\n';
-    this.pT = this.prog(H + `in vec3 aP;in vec2 aU;in vec4 aL;uniform mat4 uM,uVP;uniform float uT;uniform vec3 uW;uniform vec2 uLit;out vec3 vP,vU;out vec3 vL;
+    this.pT = this.prog(H + `in vec3 aP;in vec2 aU;in vec4 aL;uniform mat4 uM,uVP;uniform float uT;uniform vec3 uW;uniform vec2 uLit;out vec3 vP,vU;out vec3 vL;out float vR;
       void main(){vec2 u=aU;vec4 p=uM*vec4(aP,1.);if(u.x>=8192.){u.x-=8192.;vec3 w=p.xyz+uW;p.xz+=vec2(sin(uT*1.6+w.x*.7+w.z*.4),cos(uT*1.3+w.z*.8))*.055;}
-      vU=vec3(u/4096.,aL.x);vL=vec3(aL.y,uLit.x<0.?aL.zw:uLit*255.)/255.;vP=p.xyz;gl_Position=uVP*p;}`,
-    H + `in vec3 vP,vU,vL;out vec4 o;uniform sampler2DArray uTex;uniform vec3 uDay;uniform vec4 uTint;uniform float uCut;${COMMON}
-      void main(){vec4 t=texture(uTex,vU);if(t.a<uCut)discard;vec3 c=t.rgb*vL.x*lit(vL.y,vL.z,uDay);c=mix(c,uTint.rgb,uTint.a);o=vec4(fogged(c,vP),uCut>.3?1.:t.a);}`);
+      vR=0.;if(u.y>=16384.){u.y-=16384.;vR=1.;}vU=vec3(u/4096.,aL.x);vL=vec3(aL.y,uLit.x<0.?aL.zw:uLit*255.)/255.;vP=p.xyz;gl_Position=uVP*p;}`,
+    H + `in vec3 vP,vU,vL;in float vR;out vec4 o;uniform sampler2DArray uTex;uniform vec3 uDay;uniform vec4 uTint;uniform float uCut;${COMMON}
+      void main(){vec4 t=texture(uTex,vU);if(t.a<uCut)discard;vec3 c=tone(t.rgb,vL.x*lit(vL.y,vL.z,uDay));c=mix(c,uTint.rgb,uTint.a);c=mix(c,vec3(.9,.08,.06)*(.45+.55*max(c.r,max(c.g,c.b))),vR*.7);o=vec4(fogged(c,vP),uCut>.3?1.:t.a);}`);
     this.pW = this.prog(H + `in vec3 aP;in vec2 aU;in vec4 aL;uniform mat4 uM,uVP;uniform float uT;uniform vec3 uW;out vec3 vP;out vec2 vU;out vec4 vL;
       void main(){vec4 p=uM*vec4(aP,1.);vec3 w=p.xyz+uW;if(fract(aP.y)>.5)p.y+=sin(uT*1.4+w.x*.6+w.z*.45)*.025-.01;vU=aU/512.-32.;vL=aL;vP=p.xyz;gl_Position=uVP*p;}`,
     H + `in vec3 vP;in vec2 vU;in vec4 vL;out vec4 o;uniform sampler2DArray uTex;uniform vec3 uDay,uW;uniform float uT,uLayer;${COMMON}
@@ -192,7 +209,7 @@ const GL = {
       o=vec4(fogged(c,vP),mix(.7,.9,max(d,f)));}`);
     this.pF = this.prog(H + `in vec3 aP;in vec4 aC;uniform mat4 uM,uVP;out vec3 vP;out vec4 vC;void main(){vec4 p=uM*vec4(aP,1.);vP=p.xyz;vC=aC/255.;gl_Position=uVP*p;}`,
       H + `in vec3 vP;in vec4 vC;out vec4 o;uniform vec3 uLight;uniform float uFar;${COMMON}
-      void main(){vec3 c=vC.rgb*uLight;o=vec4(uFar>0.?c:fogged(c,vP),vC.a*(uFar>0.?1.-smoothstep(uFar*.55,uFar,length(vP.xz)):1.));}`);
+      void main(){vec3 c=tone(vC.rgb,uLight);o=vec4(uFar>0.?c:fogged(c,vP),vC.a*(uFar>0.?1.-smoothstep(uFar*.55,uFar,length(vP.xz)):1.));}`);
     this.pS = this.prog(H + `in vec3 aP;out vec2 vP;void main(){vP=aP.xy;gl_Position=vec4(aP.xy,.99999,1.);}`,
       H + `in vec2 vP;out vec4 o;uniform mat4 uRot;uniform vec2 uLens;uniform float uStar,uVeil;${COMMON}
       float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,45.16)))*43758.5);}
@@ -202,6 +219,7 @@ const GL = {
       if(z>0.){vec2 k=floor(abs(q)*80.);float m=max(k.x,k.y);if(m<7.)c=mix(vec3(1.,.97,.8),vec3(1.,.83,.36),step(5.5,m));else c+=vec3(1.,.8,.45)*.3*max(0.,1.-length(q)*3.5);}
       else{vec2 k=floor(q*80.);float m=max(abs(k.x+.5),abs(k.y+.5));if(m<5.)c=mix(vec3(.86,.88,1.),vec3(.62,.64,.84),step(.62,h(vec3(floor(k*.5),3.))));}
       c=mix(c,mix(uFog,uZen,smoothstep(0.,.8,d.y)),uVeil);o=vec4(c,1.);}`);
+    this.pI = this.prog(H + `in vec3 aP;out vec2 vP;void main(){vP=aP.xy;gl_Position=vec4(aP.xy,0.,1.);}`, H + INK_FS); this.fbo = null;
     this.tex = Tex.upload(gl, Tex.names, Tex.data); this.hides = Tex.upload(gl, Hide.names, Hide.data);
     const ix = new Uint32Array(120000 * 6); for (let q = 0; q < 120000; q++) ix.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
     this.ibo = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
@@ -244,11 +262,32 @@ const GL = {
     const gl = this.gl, u = P.u; gl.useProgram(P.p);
     if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, e.vp);
     gl.uniform3fv(u.uFog, e.fog); if (u.uZen) gl.uniform3fv(u.uZen, e.zen); gl.uniform3fv(u.uGlow, e.glow); gl.uniform3fv(u.uSun, e.sun); gl.uniform1f(u.uDusk, e.dusk); if (u.uRange) gl.uniform2fv(u.uRange, e.range);
-    if (u.uDay) gl.uniform3fv(u.uDay, e.day); if (u.uT) gl.uniform1f(u.uT, e.t); if (u.uW) gl.uniform3fv(u.uW, e.wrap);
+    if (u.uDay) gl.uniform3fv(u.uDay, e.day); if (u.uT) gl.uniform1f(u.uT, e.t); if (u.uW) gl.uniform3fv(u.uW, e.wrap); if (u.uMode) gl.uniform1f(u.uMode, Settings.v.shader);
     return u;
   },
+  // Offscreen colour + depth target, used only while a stylised shader draws outlines.
+  target() {
+    const gl = this.gl, w = this.cv.width, h = this.cv.height; let t = this.fbo;
+    if (t && t.w === w && t.h === h) return t;
+    if (t) { gl.deleteFramebuffer(t.f); gl.deleteTexture(t.c); gl.deleteTexture(t.d); }
+    const tex = (ifmt, fmt, type) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, null); return x; };
+    t = this.fbo = { w, h, f: gl.createFramebuffer(), c: tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d: tex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT) };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.d, 0);
+    return t;
+  },
+  // Copies the offscreen frame to the canvas with inked edges. Later overlay draws (hand, skin preview) go straight to the canvas.
+  ink(e) {
+    const gl = this.gl, t = this.fbo, ink = INK[Settings.v.shader]; if (!ink || !t) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, t.w, t.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    const u = this.pI.u; gl.useProgram(this.pI.p);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.d); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.c);
+    const k = Math.max(1, Math.round(t.h / 900)); gl.uniform1i(u.uCol, 0); gl.uniform1i(u.uDep, 1); gl.uniform2f(u.uPx, k / t.w, k / t.h); gl.uniform4fv(u.uInk, ink); gl.uniform1f(u.uFar, e.far);
+    gl.bindVertexArray(this.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  },
   begin(e) {
-    const gl = this.gl, cv = this.cv; gl.viewport(0, 0, cv.width, cv.height); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex);
+    const gl = this.gl, cv = this.cv; gl.bindFramebuffer(gl.FRAMEBUFFER, INK[Settings.v.shader] ? this.target().f : null); gl.viewport(0, 0, cv.width, cv.height); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex);
     const u = this.use(this.pS, e); gl.uniformMatrix4fv(u.uRot, false, e.rot); gl.uniform2fv(u.uLens, e.lens); gl.uniform1f(u.uStar, e.star); gl.uniform1f(u.uVeil, e.veil || 0);
     gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.enable(gl.CULL_FACE);
   },
@@ -296,7 +335,7 @@ class SkinBoxes extends Out {
       const U = (n < 2 ? d : w) * 256, V = (n === 2 || n === 3 ? d : h) * 256, layer = n === 5 ? front : tex;
       for (let i = 0; i < 4; i++) {
         const c = FACES[n][i], t = CUBE_UV[n][i], x = c[0] ? x1 : x0, y = c[1] ? y1 : y0, z = c[2] ? z1 : z0;
-        this.v(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], t[0] ? U - 3 : 3, t[1] ? V - 3 : 3, layer, FACE_SHADE[n] * 255, sky, blk);
+        this.v(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], t[0] ? U - 3 : 3, (t[1] ? V - 3 : 3) + (this.red ? 16384 : 0), layer, FACE_SHADE[n] * 255, sky, blk);
       }
     }
   }

@@ -45,9 +45,16 @@ const Sfx = {
       goal() { [523, 659, 784, 1047].forEach((f, i) => O(f, 0.16, { v: 0.07, at: i * 0.08 })); }, dead() { [330, 262, 208, 165].forEach((f, i) => O(f, 0.28, { v: 0.1, at: i * 0.16 })); },
       ignite() { for (let i = 0; i < 14; i++) O(110 * 2 ** (i / 7), 0.07, { v: 0.05, at: i * 0.075 }); N(1.1, 300, 2400, 0.12); }, burst() { N(0.45, 3200, 300, 0.4); O(220, 0.5, { to: 40, v: 0.25 }); [523, 659, 784].forEach(f => O(f, 0.5, { v: 0.045 })); },
       pop() { O(420, 0.06, { to: 840, v: 0.07, type: 'triangle' }); }, reel() { [0, 0.05, 0.1].forEach(a => N(0.03, 3000, 2200, 0.16, a)); }, bite() { N(0.25, 1800, 500, 0.4); O(700, 0.08, { v: 0.05 }); O(700, 0.08, { v: 0.05, at: 0.12 }); },
-      stamp() { O(200, 0.1, { to: 60, v: 0.22 }); N(0.06, 1800, 700, 0.25); }, blip() { O(880, 0.05, { v: 0.05 }); }
+      stamp() { O(200, 0.1, { to: 60, v: 0.22 }); N(0.06, 1800, 700, 0.25); }, blip() { O(880, 0.05, { v: 0.05 }); },
+      strike() { N(0.05, 6000, 3000, 0.3); N(0.08, 4000, 1500, 0.2, 0.04); }, fuse() { N(1.2, 2500, 5000, 0.18); }, crackle() { [0, 0.06, 0.15].forEach(a => N(0.03, 3500, 1200, 0.12 * Math.random() + 0.04, a)); },
+      smack() { N(0.08, 900, 300, 0.5); O(180, 0.08, { to: 90, v: 0.12 }); }, poof() { N(0.35, 2400, 300, 0.35); },
+      growl() { O(90, 0.35, { to: 60, v: 0.14, type: 'sawtooth' }); N(0.3, 400, 200, 0.2); },
+      hmm() { O(260, 0.14, { to: 200, v: 0.1, type: 'triangle' }); O(230, 0.2, { to: 280, v: 0.1, type: 'triangle', at: 0.13 }); },
+      piston() { N(0.12, 700, 250, 0.4); O(120, 0.1, { to: 70, v: 0.1 }); },
+      boom() { N(1.4, 900, 40, 0.9); N(0.4, 3000, 400, 0.5); O(70, 0.9, { to: 28, v: 0.45 }); }
     })[n]?.();
   },
+  note(i) { this.tone(220 * 2 ** (i / 12), 0.5, { v: 0.12, type: 'triangle' }); this.tone(440 * 2 ** (i / 12), 0.25, { v: 0.03 }); },
   rain(v) { // one looping noise bed, faded in and out
     if (!this.ready()) return; const ac = this.ac;
     if (!this.wet) { if (!v) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); this.wet = ac.createGain(); this.wet.gain.value = 0; s.buffer = this.buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.4; s.connect(f).connect(this.wet).connect(this.out); s.start(); }

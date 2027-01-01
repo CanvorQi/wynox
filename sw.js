@@ -1,12 +1,13 @@
 // Bump VERSION on every release so old caches are dropped.
 const PREFIX = 'wynox-';
-const VERSION = 'v2';
+const VERSION = 'v5';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/i18n.js', 'js/assets.js', 'js/blocks.js', 'js/world.js', 'js/textures.js', 'js/gl.js', 'js/audio.js',
-  'js/intro.js', 'js/entities.js', 'js/store.js', 'js/ui.js', 'js/game.js',
-  'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png'
+  'js/intro.js', 'js/entities.js', 'js/minigames.js', 'js/store.js', 'js/ui.js', 'js/game.js',
+  'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png',
+  ...['parkour1', 'parkour2', 'parkour3', 'dropper1', 'dropper2', 'dropper3', 'tntrun', 'boatrace', 'spleef'].map(g => `assets/covers/${g}.webp`)
 ];
 
 self.addEventListener('install', e => {

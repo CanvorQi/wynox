@@ -89,6 +89,38 @@ const Tex = {
       D[n + 'log_end'] = this.make((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); if (d > 7) return this.px(n + 'log', x, y); const r = Math.hypot(x - 7.2, y - 7.8) + H(x, y, 3) * .5; return d > 6 ? dark(core, .72) : r < 1.2 ? dark(core, .6) : (r / 1.35 | 0) % 2 ? dark(core, .84) : (x - y === 5 && r > 3) ? dark(core, .78) : core; });
     }
 
+    // Volcanic, bamboo, autumn and glacier blocks
+    D.basalt = this.make((x, y) => tone([66, 64, 74], (x % 4 === 0 ? .78 : x % 4 === 1 ? 1.1 : 1) * (.9 + H(x, y >> 1, 11) * .2)));
+    const bt = cells(6, 31); D.basalt_top = this.make((x, y) => { const c = bt(x, y); return tone([78, 76, 86], c.edge < .8 ? .6 : .9 + H(c.id, 12) * .25); });
+    D.ash = this.make((x, y) => tone([122, 118, 120], pick(V(x, y, 4, 13) * .6 + H(x, y, 14) * .4, [.8, .9, 1, 1.06, 1.14])));
+    const ob = cells(8, 37); D.obsidian = this.make((x, y) => { const c = ob(x, y); return H(x, y, 15) > .96 ? [132, 92, 200] : tone([34, 22, 54], c.edge < .7 ? .7 : (.9 + H(c.id, 16) * .4) * (c.dx + c.dy < -1.5 ? 1.2 : 1)); });
+    const mg = cells(7, 41); D.magma = this.make((x, y) => { const c = mg(x, y); return c.edge < .7 ? [255, 196, 70] : c.edge < 1.3 ? [236, 110, 30] : tone([96, 34, 24], .85 + H(c.id, 17) * .35); });
+    D.bamboo = this.make((x, y) => y % 6 === 0 ? [74, 122, 40] : tone([118, 176, 64], x % 4 === 1 ? 1.14 : x % 4 === 3 ? .84 : 1));
+    D.bamboo_planks = this.make((x, y) => (y & 7) === 7 ? [138, 116, 52] : tone([206, 184, 96], x % 4 === 0 ? .82 : (.96 + H(x, y >> 2, 18) * .08)));
+    D.autumn_leaf = this.recolor('leaf', [226, 126, 40]); D.red_autumn_leaf = this.recolor('leaf', [192, 52, 40]);
+    D.fallen_leaves = this.make((x, y) => { const q = H(x >> 1, y >> 1, 19); return q > .72 ? [[230, 130, 40], [196, 56, 40], [236, 196, 70]][(q * 100 | 0) % 3] : null; });
+    const ice = cells(5, 43); D.packed_ice = this.make((x, y) => { const c = ice(x, y); return tone([150, 188, 236], c.edge < .6 ? 1.18 : .92 + H(c.id, 20) * .14); });
+    D.ice = this.make((x, y) => tone([182, 214, 250], (x + y) % 11 === 0 || (x - y + 16) % 13 === 0 ? 1.25 : .96 + H(x, y, 21) * .06));
+    // Red ore circuits
+    D.red_ore = this.make((x, y) => { const g = H(x >> 1, y >> 1, 24) > .8; return g ? tone([230, 40, 40], H(x, y, 25) > .5 ? 1.2 : .9) : this.px('stone', x, y); });
+    D.checkpoint = this.make((x, y) => { const e = x === 0 || y === 0 || x === 15 || y === 15, f = x >= 5 && x <= 6 && y >= 3 && y <= 12 || x >= 7 && x <= 11 && y >= 3 && y <= 6; return e ? [30, 120, 110] : f ? [250, 250, 235] : [60, 215 + (x + y) % 3 * 10, 190]; });
+    D.finish = this.make((x, y) => x === 0 || y === 0 || x === 15 || y === 15 ? [240, 190, 60] : (x >> 2 ^ y >> 2) & 1 ? [30, 28, 40] : [245, 245, 250]);
+    D.signal_block = this.make((x, y) => tone([200, 30, 30], x % 5 === 0 || y % 5 === 0 ? .7 : (H(x, y, 26) > .85 ? 1.25 : 1)));
+    D.signal_torch = this.make((x, y) => y < 3 ? [255, 90, 70] : y < 5 ? [210, 30, 30] : y % 4 ? [130, 88, 52] : [104, 68, 40]);
+    D.signal_torch_off = this.make((x, y) => y < 5 ? [90, 30, 30] : y % 4 ? [130, 88, 52] : [104, 68, 40]);
+    for (const [n, c] of [['repeater', [120, 30, 30]], ['repeater_on', [255, 70, 60]]]) D[n] = this.make((x, y) => (x === 7 || x === 8) && y > 1 && y < 14 ? c : tone(this.px('stone', x, y), 1.08));
+    D.piston_side = this.make((x, y) => y < 4 ? tone(this.px('wood', x, y), 1) : tone(this.px('cobblestone', x, y), (x === 7 || x === 8) && y > 5 ? .8 : 1));
+    D.sticky_side = this.make((x, y) => y < 4 ? (H(x, y, 27) > .4 ? [110, 190, 80] : [80, 150, 60]) : this.px('piston_side', x, y));
+    D.piston_top = this.make((x, y) => Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) < 3 ? [190, 194, 206] : this.px('wood', x, y));
+    D.note_block = this.make((x, y) => [[6, 4], [6, 5], [6, 6], [6, 7], [6, 8], [7, 4], [8, 4], [9, 4], [9, 5], [9, 6], [9, 7], [9, 8], [5, 9], [6, 9], [8, 9], [9, 9]].some(([a, b]) => a === x && b === y) ? [40, 30, 30] : tone(this.px('wood', x, y), .82));
+
+    // Fire and explosives
+    D.tnt_side = this.make((x, y) => y > 4 && y < 11 ? (y === 5 || y === 10 ? [200, 196, 186] : (x > 2 && x < 13 && (x % 4 !== 2) && y > 6 && y < 9) ? [40, 34, 40] : [236, 232, 222]) : tone([204, 52, 42], x % 4 === 3 ? .7 : 1));
+    D.tnt_top = this.make((x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); return d < 1.6 ? [60, 56, 60] : d < 2.6 ? [170, 160, 150] : tone([204, 52, 42], d > 6.5 ? .72 : 1); });
+    D.tnt_bottom = this.make((x, y) => tone([180, 44, 38], .9 + H(x, y, 22) * .1));
+    D.tnt_lit = this.make((x, y) => tone(this.px('tnt_side', x, y), 1.45));
+    D.fire = this.make((x, y) => { const up = 15 - y, h = 5 + H(x, 1, 23) * 10, k = up / h; return up > h ? null : k > .7 ? [214, 70, 24] : k > .35 ? [255, 160, 40] : [255, 236, 150]; });
+
     // Blocks
     D.ladder = this.make((x, y) => [2, 3, 12, 13].includes(x) ? (x === 2 || x === 12 ? wood : dark(wood)) : x > 3 && x < 12 && y % 4 >= 2 ? (y % 4 === 2 ? wood : dark(wood)) : null);
     D.trapdoor = this.make((x, y) => x < 2 || y < 2 || x > 13 || y > 13 ? dark(wood) : ((x > 3 && x < 7) || (x > 8 && x < 12)) && ((y > 3 && y < 7) || (y > 8 && y < 12)) ? null : this.px('wood', x, y));
@@ -149,7 +181,7 @@ const Tex = {
     D.wood_sword = tool([[[2, 13], [3, 12], [4, 11]], [104, 66, 38]], [line(9, i => [6 + i, 9 - i]), hi], [line(8, i => [6 + i, 10 - i]), lo], [line(8, i => [5 + i, 9 - i]), [234, 194, 136]], [[[3, 8], [4, 9], [5, 10], [6, 11], [7, 12]], [120, 76, 44]]);
     D.wood_hoe = tool(...shaft(11), [[...rect(6, 2, 7, 1)], hi], [[...rect(5, 3, 7, 1), [5, 4], [6, 4]], lo]);
     // The same four tools in better materials: only the head changes colour
-    for (const [n, a, b] of [['stone', [176, 176, 186], [122, 122, 134]], ['iron', [236, 239, 246], [168, 176, 194]], ['diamond', [140, 242, 236], [52, 170, 188]]]) for (const t of ['pickaxe', 'axe', 'shovel', 'hoe'])
+    for (const [n, a, b] of [['stone', [176, 176, 186], [122, 122, 134]], ['iron', [236, 239, 246], [168, 176, 194]], ['diamond', [140, 242, 236], [52, 170, 188]]]) for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'sword'])
       D[n + '_' + t] = this.make((x, y) => { const c = this.px('wood_' + t, x, y), is = k => c[3] && c[0] === k[0] && c[1] === k[1] && c[2] === k[2]; return !c[3] ? null : is(hi) ? a : is(lo) ? b : c; });
     const art = (ox, oy, rows, pal) => outline(this.make((x, y) => pal[rows[y - oy]?.[x - ox]] || null));
     D.coal = art(4, 4, ['..kkkk..', '.kkgkkk.', 'kkggkkkk', 'kkkkkkgk', 'kkkkkggk', '.kkkkkk.', '..kkkk..'], { k: [58, 56, 70], g: [112, 110, 130] });
@@ -169,6 +201,12 @@ const Tex = {
     D.shears = art(2, 2, ['.a........a', '.aa......aa', '..aa....aa.', '...ab..ba..', '....abba...', '.....kb....', '....r..r...', '..rrr..rrr.', '.r..r..r..r', '.r..r..r..r', '..rr....rr.'], { a: [234, 238, 246], b: [164, 172, 190], k: [80, 84, 100], r: [206, 66, 74] });
     D.fishing_rod = tool(...shaft(11, 1, 13), [[[12, 3], [13, 3], [13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9]], [226, 228, 238]], [[[13, 10], [12, 11], [13, 11]], [226, 72, 72]], [[[13, 12]], [250, 250, 250]]);
     D.boat = art(1, 5, ['a............a', 'aa..........ac', 'bbaaaaaaaaaabc', '.bbbbbbbbbbbc.', '.cbbcbbbcbbcc.', '..cccccccccc..'], { a: [222, 172, 106], b: [178, 126, 70], c: [122, 80, 44] });
+    D.flint = art(4, 3, ['...aa...', '..abba..', '.abbbba.', 'abbcbbba', 'abcbbbbc', '.bbbbbc.', '..cbcc..', '...cc...'], { a: [150, 150, 164], b: [70, 68, 82], c: [40, 38, 50] });
+    D.flint_and_steel = art(2, 2, ['..sss......', '.s...s.....', 's.....s....', 's.....s....', 's.....s....', '.s...saa...', '..sssabba..', '.....abbba.', '.....bbcbb.', '......bcc..'], { s: [214, 218, 230], a: [150, 150, 164], b: [70, 68, 82], c: [40, 38, 50] });
+    D.red_dust = art(3, 4, ['..a...a...', '.aba.aba..', '..a..bab..', '...a.aba.a', '..aba.a.ab', '...a...aba', '.a.....a..'], { a: [200, 30, 30], b: [255, 90, 80] });
+    const meat = c => art(3, 3, ['...aaaa...', '..abbbba..', '.abbwbbba.', 'abbbbbbbbc', 'abbbbbbbcc', '.cbbbbbcc.', '..cccccw..', '.......ww.', '........ww'], { a: tone(c, 1.2), b: c, c: tone(c, .7), w: [240, 232, 220] });
+    D.raw_meat = meat([214, 84, 84]); D.cooked_meat = meat([156, 92, 50]);
+    EGGS.forEach(([t, , a, b], i) => D['spawn_' + t] = outline(this.make((x, y) => { const u = (x - 7.5) / 4.6, v = (y - 8.6) / (y < 8.6 ? 6.4 : 5.2); if (u * u + v * v > 1) return null; return H(x >> 1, y >> 1, 40 + i) > .72 ? b : tone(a, u + v < -.9 ? 1.2 : u + v > .9 ? .8 : 1); })));
     D.selection_wand = tool([line(9, i => [3 + i, 12 - i]), [250, 205, 80]], [line(9, i => [4 + i, 12 - i]), [190, 138, 40]], [[[12, 2], [11, 3], [12, 3], [13, 3], [12, 4]], [180, 150, 255]], [[[12, 3]], [240, 235, 255]]);
   },
 
